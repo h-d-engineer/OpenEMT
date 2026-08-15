@@ -3919,3 +3919,70 @@ layers of escaping as `MI:s*{...}`, matched nothing, reported null for both
 tables and passed: a guard that could never fail, which is the third time this
 pattern has appeared in this project. It is now regex-free. Break every guard
 before believing it, and prefer a parser that cannot silently match nothing.
+
+## 2026-08-15: how item 9 gets closed, and what PSCAD Free being GUI-only costs
+
+**Item 9 was mis-scoped in my own head, and probably in the roadmap's.** Reading
+`VALIDATION.md` before planning showed the suite is substantially built: all 36
+block types have a canned circuit with an enforced tolerance, every check is
+classified by reference type, the cross-check priority ranking is argued, and
+`build.py` parses the scoreboard into `VALIDATION_TIERS` so the document and the
+in-app verification note cannot drift. Exactly one reference class is missing,
+**reference-tool at 0 of 36**, and closing that class is the whole of the
+remaining item. The plan is recorded in SPEC section 5 item 9 rather than here.
+
+**The reference tool is on the development machine, so the community ask stops
+being the plan.** PSCAD 5.1 Free Edition with GFortran, and PSS/E 36, are both
+installed. `VALIDATION.md` currently asks outsiders for the one contribution we
+can make ourselves. That funnel stays (an independent seat is still worth more
+than ours, and a contributor reading the block panel at the moment they judge
+whether to trust it is the right ask), but it is no longer the critical path.
+
+**PSCAD Free Edition has no Python API, and that single fact sets the shape of
+the plan.** The registered `powermcp_pscad` MCP server cannot drive it, so case
+authoring and running are manual GUI work and each EMT reference case costs
+human time rather than script time. Three consequences, all recorded in the
+SPEC entry:
+
+1. *Scope shrinks from a sweep to a handful.* Blocks get chosen for what a
+   disagreement would teach, not for coverage. First-pass targets are `xfmr`
+   saturation, `mov`, and `brk` current-zero clearing, the last because PSCAD
+   interpolates switching instants where OpenEMT clears at fixed steps, which
+   makes it the check most likely to produce a real disagreement. `VALIDATION.md`
+   already commits to publishing disagreements either way; that policy should be
+   tested while it is still cheap to honour.
+2. *The automation boundary moves, it does not vanish.* An EMTDC run started
+   from the GUI still writes its channels to disk, so the comparator ingests
+   PSCAD's native output rather than a hand-exported CSV. Every manual step is
+   an error site, and the sqrt(3) voltage-convention trap already in CLAUDE.md is
+   exactly the kind that would be misattributed to the solver.
+3. *PSS/E leapfrogs the EMT High row.* PSS/E 36 does expose `psspy`, making the
+   power-flow comparison the only scriptable cross-check track available. It is
+   also the cheapest real win: `solvePowerFlow()` is presently checked against
+   the RAW file's own bus voltages, which verifies the importer round-trips and
+   not that the Newton-Raphson solve is right.
+
+**The comparator's metric is the part most likely to be got wrong.** Pointwise
+max error is the intuitive choice and it would fail every honest cross-check,
+because two EMT programs with different time steps, switching interpolation and
+initialization diverge pointwise while agreeing physically. The comparator
+reports a vector instead (windowed normalized RMS, peak error, event-instant
+offset in microseconds) and the manifest declares which components gate. It gets
+break-tested with an injected 5% gain error and an injected 200 us shift,
+because this project has now shipped three guards that could never fail, most
+recently a C37.112 drift check whose regex survived three escaping layers,
+matched nothing, and passed.
+
+**Calibrate on the Low row first, which inverts `VALIDATION.md`'s own ordering.**
+That file names saturable-transformer inrush, MOV clamp and GFM limiter backoff
+as the three sharpest cases, and they are the right targets and the wrong first
+move. A series RLC divider and a pi-line already have exact phasor answers in
+the suite, so a disagreement there localises to the port rather than the
+physics. Nothing learned from an inrush comparison means anything until the
+translation recipe is known to be right.
+
+**One honesty constraint carried into the plan.** `gfm`, `gfl`, `wt4` and `hvdc`
+are average-value models and PSCAD's library equivalents are detailed switching
+models, so a pointwise waveform comparison between them is not like-for-like.
+The legitimate check is envelope and fixed-point agreement, declared as such in
+the manifest, rather than a waveform match this tool is not claiming to make.

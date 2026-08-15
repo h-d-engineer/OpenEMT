@@ -487,7 +487,21 @@ so the API and MCP frontends are unaffected).
 
 ## Shipped examples
 
-- **`ieee_harmonics_14bus.json` power-flows but its EMT run is singular.**
+- ~~**`ieee_harmonics_14bus.json` power-flows but its EMT run is singular.**~~
+  DONE 2026-08-14 (why in DECISIONS.md). Both standard RAW-import fixes were
+  needed and neither of the three shortcuts below was taken: the two `Yd11`
+  delta secondaries are now grounded through 1 MOhm (high-resistance grounding,
+  a resistance and not a capacitance because the case's whole subject is
+  harmonic resonance), and all 11 constant-power loads became `zip` loads with
+  pure constant-impedance weights, since a constant-power load behind an
+  impedance is a positive-feedback element and the case diverged to 400 pu
+  inside a millisecond once the matrix was solvable. Changing `Yd11` to `Yy0`
+  was ruled out because BUS 301 and BUS 302 carry identical loads behind a
+  `Yy0` and a `Yd11` precisely so the two vector groups can be compared: the
+  easy fix would have deleted the experiment. The published power flow, this
+  project's closest agreement with a vendor solution, survives exactly
+  (grounding moves it by 1.2e-6 pu). Original entry follows.
+
   Found 2026-08-14 by running all 11 shipped examples end to end; 10 solve, this
   one does not, and it fails identically on the deployed build so it predates
   the usability work. The app diagnoses itself exactly: `Xfmr 3ph #67` is a
@@ -512,3 +526,40 @@ so the API and MCP frontends are unaffected).
   positions, swapping the axes and rotating the bars, would let TB keep the
   bus-aware quality. See the 2026-08-07 DECISIONS entry for why the fallback
   exists today.
+
+## Study layer follow-ups
+
+Flagged during the 2026-08-14 study/coordination/availability/subcircuit work
+(DECISIONS.md that date) and deliberately left out of it. All three are
+consequences of where that work stopped, not new ideas.
+
+- **Promote `flattenCircuit()` from `api/core.js` into `src/`.** Subcircuits are
+  agent-side only: flattening happens at load, `getCircuit()` returns the flat
+  form, and the canvas can neither draw nor edit a hierarchical model. That was
+  the right first cut (no `src/` change, so the browser bundle stayed
+  byte-identical) but it means the one frontend most people use cannot see the
+  feature at all. Moving the flattener into `src/` is what browser support
+  needs; the harder half is the interaction design, since a subcircuit instance
+  has to be drawable, enterable and editable without turning the canvas into a
+  file browser.
+
+- **A log-log TCC plot view in the browser.** `coordination()` returns the
+  curves and the pair margins, and the CLI prints them, but protection
+  coordination is a discipline people read GRAPHICALLY: the whole point of a
+  time-current characteristic is that you see the curves converge before you see
+  the number. The verdict exists and the picture does not, which is the same
+  "content ahead of delivery" gap the usability audit found everywhere else.
+  Needs log axes on both scales (the existing plot code is linear-time only) and
+  a device-curve renderer distinct from the waveform renderer.
+
+- **A sequencing / transfer primitive.** Dropped with the programmable logic
+  block, which was also going to be the ATS mechanism, so nothing in the tool
+  can express "start the generator once the bus has been dead for 3 seconds".
+  Studies drive CASES (change a parameter, remove a component, re-run), which is
+  a different thing: a case is a scenario you impose, a sequence is behaviour
+  the model produces. This is the one gap in the Scenario layer of the
+  architecture brief and it is what a datacenter transfer study actually turns
+  on. Reopening it means reopening custom/coded blocks, which was declined once;
+  a narrower alternative is a fixed-function transfer block (sense dead bus,
+  wait, command a breaker) with no user code in it, which covers ATS without
+  the language.
