@@ -43,15 +43,20 @@ entirely reasonable and were wrong; the known ones are listed in
 **This is the most valuable contribution available to the project right now,
 and it does not require writing any code.**
 
-Every block is checked, but all the references are in-house: closed-form
-phasors, a self-contained nodal helper, and structural properties. Zero blocks
-have been cross-checked against a commercial or independently-developed EMT
-program, because the maintainer does not have a licence for one. That gap is
-the reason the README carries an AS-IS notice, and it is the last piece of
-SPEC section 5 item 9.
+Every block is checked, but nearly all the references are in-house: closed-form
+phasors, a self-contained nodal helper, and structural properties. **Two of
+thirty-six** blocks have been cross-checked against an independently developed
+EMT program. That gap is the reason the README carries an AS-IS notice, and it
+is the last piece of SPEC section 5 item 9.
 
-If you have PSCAD, PSS/E, PowerFactory, EMTP-RV or similar at work or at
-university, and twenty minutes:
+It is worth doing. The very first cross-check, on a plain R-L divider, found a
+real defect in OpenEMT's first time step that no in-house check could see,
+because every one of them either targets a fixed point or derives its reference
+the same way the solver does.
+
+There are two ways in, and the first is genuinely useful on its own.
+
+### Send numbers (twenty minutes, no repo access)
 
 1. Pick a block from the **High** row of the scoreboard in
    [VALIDATION.md](VALIDATION.md). Those are the ones where an external
@@ -63,6 +68,27 @@ university, and twenty minutes:
 
 It does not need to be exhaustive or polished. One trace and the parameters is
 a real result.
+
+### Contribute a gated case (a couple of hours, a pull request)
+
+A case in [`tests/reference/external/`](tests/reference/external/) becomes a
+permanent gate: it runs in CI on every commit and fails the build if the solver
+drifts. That directory's README is the full guide. The short version:
+
+1. Build the case in PSCAD, set **Output method = psout**, and place an Output
+   Channel on every signal you want compared. (Naming a monitoring output on a
+   component creates the signal but does not record it.)
+2. `node tests/reference/scaffold.js <case-id> --workdir <your PSCAD dir> --project <name>`
+   reads your `.pscx` and the run output and writes the manifest, a parameter
+   table and the channel list for you. You do not retype settings or parameters.
+3. Fill in the TODO markers, which are only the things a machine cannot decide:
+   which OpenEMT signal each channel is, which windows to compare, what
+   tolerance, and the closed form.
+4. `promote.js`, then `run.js`, then open a pull request.
+
+**Bring a closed form if one exists.** Two tools agreeing tells you only that
+they agree. On the first case both were wrong at the first step, in opposite
+directions, and only the exact solution showed it.
 
 Two things worth saying plainly. **A disagreement is more useful than an
 agreement**, and it will be published either way: the purpose of that file is

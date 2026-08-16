@@ -7,8 +7,18 @@ body:
     attributes:
       value: |
         Thank you. This is the most valuable contribution the project can
-        receive: zero blocks have been cross-checked against an external tool,
-        which is why the README carries an AS-IS notice.
+        receive: only two of thirty-six blocks have been cross-checked against
+        an independently developed EMT program, which is why the README carries
+        an AS-IS notice.
+
+        The first such check, on a plain R-L divider, found a real defect in
+        OpenEMT's first time step that no in-house check could see. Small cases
+        are worth sending.
+
+        If you would rather contribute a case that becomes a permanent CI gate
+        instead of an issue, see `tests/reference/external/README.md`. A tool
+        scaffolds most of it from your PSCAD project so you do not retype
+        settings or parameters.
 
         **A disagreement is more useful than an agreement**, and results are
         published either way. Partial results are welcome; one trace and the

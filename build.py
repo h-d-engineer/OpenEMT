@@ -85,6 +85,40 @@ if len(tiers) < 20 or not all(t in tiers.values() for t in ('High', 'Medium', 'L
         'changed shape, fix this parser rather than shipping an app with no accuracy status.')
 tiers_json = json.dumps(tiers, separators=(',', ':'), sort_keys=True)
 
+# Which blocks have a REFERENCE-TOOL cross-check, parsed from the same scoreboard
+# section so the app cannot claim something the document does not. Until
+# 2026-08-16 the in-app verification note told every user, for every block, that
+# no block had been cross-checked against a commercial EMT program. That was true
+# when it was written and stopped being true the moment the first case landed,
+# and a hardcoded accuracy claim that has quietly gone stale is worse than none
+# because someone relies on it. Rows look like:
+#   | `case_id` | `src`, `rlc` | PSCAD 5.1 Free / EMTDC, ... | result... |
+# Regex-free on the row split for the same reason the C37.112 drift guard was
+# rewritten: a pattern that silently matches nothing passes forever.
+xcheck = {}
+for _line in _scb.splitlines():
+    if not _line.strip().startswith('|'):
+        continue
+    _cells = [c.strip() for c in _line.strip().strip('|').split('|')]
+    if len(_cells) < 4 or not _cells[0].startswith('`'):
+        continue                      # header, separator, or the priority table
+    _case = _cells[0].strip('`')
+    _tool = _cells[2].split('/')[0].strip()
+    for _b in re.findall(r'`([a-z0-9_]+)`', _cells[1]):
+        xcheck[_b] = {'case': _case, 'tool': _tool}
+# No assertion on the count: zero is a legitimate state (it was the state for
+# months) and will be again for any fork that strips the cases. But every block
+# named here must exist in the tier table, or the row is naming something that
+# is not a block.
+_unknown = sorted(set(xcheck) - set(tiers))
+if _unknown:
+    raise SystemExit(
+        'BUILD ABORTED: the VALIDATION.md cross-check table names block(s) that are not in\n'
+        f'the tier table: {", ".join(_unknown)}.\n'
+        'Either the name is wrong or the scoreboard is inconsistent; the app would show a\n'
+        'cross-check badge for a block that does not exist.')
+xcheck_json = json.dumps(xcheck, separators=(',', ':'), sort_keys=True)
+
 out = (shell
        .replace('/*__BLOCKS_JS__*/', blocks_js)
        .replace('/*__SOLVER_JS__*/', solver_js)
@@ -92,6 +126,7 @@ out = (shell
        .replace('/*__UI_JS__*/', (src / 'ui.js').read_text(encoding='utf-8'))
        .replace('/*__EXAMPLES_JSON__*/', examples_json)
        .replace('/*__VALIDATION_TIERS__*/', tiers_json)
+       .replace('/*__VALIDATION_XCHECK__*/', xcheck_json)
        .replace('/*__WORKER_SRC__*/', json.dumps(worker_src)))
 # newline='\n' is deliberate: write_text() defaults to text mode, which on
 # Windows translates '\n' to '\r\n'. That made every build emit CRLF while the

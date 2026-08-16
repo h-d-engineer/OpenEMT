@@ -1753,11 +1753,26 @@ function validationNote(type) {
   // already saying which one it is about.
   const url = 'https://github.com/h-d-engineer/OpenEMT/issues/new'
     + '?template=04-block-validation.yml&title=' + encodeURIComponent('Validation: ' + type);
+  // Whether THIS block has an external cross-check, from VALIDATION_XCHECK,
+  // which build.py parses out of the same VALIDATION.md scoreboard as the tier.
+  // This sentence used to be a hardcoded "no block has been cross-checked",
+  // true when written and false the moment the first case landed. A stale
+  // accuracy claim is worse than none, because it is read at exactly the moment
+  // someone decides whether to trust a number.
+  const xc = (typeof VALIDATION_XCHECK !== 'undefined') ? VALIDATION_XCHECK[type] : null;
+  const nx = (typeof VALIDATION_XCHECK !== 'undefined') ? Object.keys(VALIDATION_XCHECK).length : 0;
+  const status = xc
+    ? ' It HAS been cross-checked against ' + escAttr(xc.tool) + ', an independently developed EMT '
+      + 'program (case <code>' + escAttr(xc.case) + '</code>). That is one circuit, not a general '
+      + 'guarantee, and results are still not certified for engineering decisions.'
+    : ' It has NOT been cross-checked against an independently developed EMT program'
+      + (nx ? ' (' + nx + ' of the blocks have been so far)' : '')
+      + ', which is why results are not certified for engineering decisions.';
   return '<span class="hint"><b>Verification:</b> ' + tier + ' cross-check priority, ' + what
-    + '. No block in OpenEMT has been cross-checked against a commercial EMT program yet, which is why '
-    + 'results are not certified for engineering decisions. See VALIDATION.md for this block\'s checks '
+    + '.' + status + ' See VALIDATION.md for this block\'s checks '
     + 'and tolerances.<br><a class="valcta" href="' + url + '" target="_blank" rel="noopener noreferrer">'
-    + 'Have a commercial EMT licence? Report a cross-check for ' + escAttr(type) + '</a></span>';
+    + (xc ? 'Have another EMT licence? A second cross-check for ' : 'Have a commercial EMT licence? Report a cross-check for ')
+    + escAttr(type) + '</a></span>';
 }
 
 // ---- Science / formula panel (educational layer, SPEC §5). One block at a
