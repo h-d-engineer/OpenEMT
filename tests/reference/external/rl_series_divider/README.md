@@ -121,11 +121,39 @@ post-solve. That accounts for the one-step offset. What remains is how each tool
 takes the first trapezoidal step when the source EMF is already nonzero at t = 0,
 which sets the DC offset the transient then decays from.
 
-**This is left open and deliberately not tuned away.** It is gated so it cannot
-grow, and the `settled` window exists to prove it is confined to the start rather
-than being a persistent error. Resolving it means deciding which tool's first
-step is correct, which needs the analytical energization solution, not another
-comparison.
+**Resolved by going to truth rather than to the other tool.** A series R-L
+energized at t = 0 has an exact closed form, so both tools can be scored against
+it. At t = 50 us on phase B:
+
+| | Current |
+|---|---|
+| Exact | -3.3270 A |
+| Textbook trapezoidal first step | -3.3274 A |
+| **OpenEMT** | **-1.6549 A** (error +1.672) |
+| **PSCAD** | **-5.2559 A** (error -1.929) |
+
+**Neither tool is right. They bracket the exact answer**, and their errors sum to
+the 3.601 A gap measured between them. Phase A is off by only 0.036 A in both,
+identically, because its EMF at t = 0 is zero.
+
+OpenEMT's value is reproduced to 0.01% by `k*v0/d` with `k = dt/2L` and
+`d = 1 + dt*R/2L`: the trapezoidal step using only the OLD source sample and
+omitting the new one. The code agrees. The `rlc` element is constructed with
+`v: 0, i: 0`, so its history term is zero on the first step, but at t = 0 the
+branch *current* is zero while the branch *voltage* is not, and the trapezoidal
+history needs `G*v0`. Initialising the previous branch voltage to zero is wrong
+whenever the source EMF is nonzero at t = 0, and the error then scales with that
+EMF, which is exactly the observed signature.
+
+Because the textbook first step matches the exact solution to 0.0004 A, this is a
+defect and not a limit of the method.
+
+Impact is 2.3% of peak on the first step only, decaying with the circuit time
+constant and gone within 5 tau. It does not touch steady-state work. It does
+touch energization, inrush, and anything whose answer lives in the first few
+milliseconds, which is most of the High row in `VALIDATION.md`. Fixing it means
+initialising passive-element history from the branch voltage at t = 0, which
+changes the first step of every case and belongs on its own branch.
 
 `VALIDATION.md` predicts that independent EMT programs disagree most on
 trajectories rather than fixed points. This is that prediction coming true on the

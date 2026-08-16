@@ -166,11 +166,19 @@
     "residual": "The remaining 0.25% is at the level of linear interpolation onto a 250 us output grid. Re-recording at plotUs = dtUs = 50 us should remove it."
   },
   "firstStepDifference": {
-    "summary": "The one genuine disagreement left after every convention is declared. Phases B and C differ by 3.6 A at t=0, about 5% of the 72.08 A peak, decaying with 0.98 ms, the circuit's own L/R time constant. It is 0.025 A by 5 ms and unmeasurable by 10 ms.",
-    "signature": "Equal and opposite in B and C, exactly zero in A, and it scales with the EMF at t=0, which is 0 for A and -/+339.4 V for B and C. Phase A agrees to 7e-15 across the same window.",
-    "notATimingArtifact": "No single shift removes it. The steady window and phase A both pick -50 us exactly (one solver step) and reach 1e-10 to 1e-15 there, but the energize window on B best-fits -32.5 us, a non-integer fraction of a step, and only improves to 1.2e-2. A real time-base difference would be an integer step and would apply to all three phases equally.",
-    "cause": "PSCAD records t=0 as the pre-solve initial condition, all three phases exactly zero; OpenEMT's first sample is post-solve. That accounts for the one-step offset. What remains is how each tool takes the FIRST trapezoidal step when the source EMF is already nonzero at t=0, which sets the DC offset the transient then decays from.",
-    "status": "OPEN and deliberately not tuned away. It is a real difference of about 5% confined to the first few milliseconds of an energization, it is characterised, and it is gated so it cannot grow. Resolving it means deciding which tool's first step is right, which needs the analytical energization solution rather than a comparison.",
-    "whyItMatters": "VALIDATION.md predicts that independent EMT programs disagree most on trajectories rather than fixed points. This is that prediction coming true on the very first case, in the smallest possible circuit."
+    "status": "RESOLVED as to cause. Neither tool is right at the first step; they bracket the exact answer. This is now an OpenEMT defect to fix, not a validation-setup question.",
+    "method": "A series R-L energized at t=0 has an exact closed form, i(t) = Ipk[sin(wt+phi-th) - sin(phi-th)exp(-t/tau)], so both tools can be scored against truth instead of against each other. That is what settles which one is wrong, and the answer is both.",
+    "atFirstStep_t50us_phaseB_A": {
+      "exact": -3.327,
+      "textbookTrapezoidal": -3.3274,
+      "OpenEMT": -1.6549,
+      "PSCAD": -5.2559
+    },
+    "errors": "OpenEMT +1.672 A, PSCAD -1.929 A on phase B, and the mirror on C. Their difference, 3.601 A, is exactly the tool-to-tool gap measured earlier. Phase A: both -0.036 A, identical, because its EMF at t=0 is zero.",
+    "openemtMechanism": "OpenEMT's first-step value is reproduced to 0.01% by k*v0/d with k = dt/2L and d = 1 + dt*R/2L, the trapezoidal step using ONLY the old source sample and omitting the new one. The code agrees: the rlc element is constructed with v: 0, i: 0, so its history term is zero on the first step. But at t=0 the branch CURRENT is zero while the branch VOLTAGE is not, and the trapezoidal history term needs G*v0. Initialising the previous branch voltage to zero is therefore wrong whenever the source EMF is nonzero at t=0, and the error scales with that EMF, which is exactly the observed signature (zero on A, equal and opposite on B and C).",
+    "textbookCheck": "The correct trapezoidal first step, k(v0+v1)/d, matches the exact solution to 0.0004 A, so this is a defect and not an inherent limit of the method.",
+    "impact": "About 1.67 A on a 72 A peak, 2.3%, only on the first step, decaying with the circuit time constant and gone within 5 tau. Harmless for steady-state work; it matters for energization, inrush and any study whose answer lives in the first few milliseconds, which is most of the High row in VALIDATION.md.",
+    "nextStep": "A focused pass on src/ to initialise passive-element history from the branch voltage at t=0. It changes the first step of every case, so it belongs on its own branch with both suites re-run.",
+    "notResolvedBy": "A PSCAD snapshot or steady-state initializer would remove the energization entirely and with it the experiment, in the same way that changing Yd11 to Yy0 would have 'fixed' the 14-bus case by deleting the vector-group comparison."
   }
 }

@@ -4138,3 +4138,50 @@ fallback for a machine without Python; the two agree to 3.4e-14, the text
 format's own printing precision, and having two independent readers is how either
 gets checked. Python is confined to promotion (manual, machine-specific, already
 needs PSCAD); the gate stays pure Node so CI runs with neither installed.
+
+## 2026-08-16 (third entry): the cross-check found a real OpenEMT defect
+
+The first-step disagreement recorded in the previous entry is resolved, and the
+answer is that BOTH tools are wrong. Recording the method as much as the result,
+because the method is reusable.
+
+**Score against truth, not against the other tool.** A series R-L energized at
+t = 0 has an exact closed form, i(t) = Ipk[sin(wt+phi-th) - sin(phi-th)exp(-t/tau)].
+Two tools disagreeing tells you only that one of them is wrong; the closed form
+tells you which. At t = 50 us on phase B: exact -3.3270 A, OpenEMT -1.6549,
+PSCAD -5.2559. They BRACKET the exact answer, their errors (+1.672 and -1.929)
+sum to the 3.601 A gap measured between them, and phase A is off by 0.036 A in
+both identically because its EMF at t = 0 is zero.
+
+**The OpenEMT side is a defect with a located cause.** Its first-step value is
+reproduced to 0.01% by k*v0/d (k = dt/2L, d = 1 + dt*R/2L), which is the
+trapezoidal step using only the OLD source sample. The code agrees: the `rlc`
+element is constructed with `v: 0, i: 0`, so its history term is zero on the
+first step. But at t = 0 the branch CURRENT is zero while the branch VOLTAGE is
+not, and the trapezoidal history term needs G*v0. Initialising the previous
+branch voltage to zero is wrong whenever the source EMF is nonzero at t = 0, and
+the error then scales with that EMF, which is exactly the observed signature
+(zero on A, equal and opposite on B and C). The textbook first step k(v0+v1)/d
+matches the exact solution to 0.0004 A, so this is a defect rather than a limit
+of the method.
+
+Impact: 2.3% of peak, first step only, decaying with the circuit time constant
+and gone within 5 tau. Irrelevant to steady-state work. Relevant to energization,
+inrush and anything whose answer lives in the first few milliseconds, which is
+most of the High row in VALIDATION.md. The fix is to initialise passive-element
+history from the branch voltage at t = 0; it changes the first step of every case
+and belongs on its own branch with both suites re-run. NOT done in this pass.
+
+**A steady-state initializer would have hidden this.** Starting PSCAD from a
+snapshot removes the energization and with it the experiment, the same way
+changing Yd11 to Yy0 would have "fixed" the 14-bus case by deleting the
+vector-group comparison. Snapshots are worth having later, as the PSCAD analogue
+of "Init from PF" for machine and converter cases, but they are the wrong
+instrument for a question about the first step.
+
+**This is what item 9 is for.** Thirty-six blocks have passed in-house checks for
+months. The first time an independent implementation was pointed at the smallest
+possible circuit, it surfaced a real first-step error that no analytical
+steady-state check could see, because every in-house check either targets a fixed
+point or compares the solver against a reference derived the same way. That is
+the argument for the reference-tool class, now with evidence.
