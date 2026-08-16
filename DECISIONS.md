@@ -4071,3 +4071,70 @@ Output method is ASCII `out`, never binary `psout`: it is stable and readable,
 and it avoids parsing an undocumented binary format, which would brush against
 EULA section 8. Cases are built from primitives, never copied from a bundled
 PSCAD example, and OpenEMT's use of the tool is strictly black-box oracle.
+
+## 2026-08-16 (second entry): what the first cross-check found once the setup was right
+
+Three setup corrections later, `rl_series_divider` reaches machine precision in
+most windows and leaves exactly one real disagreement. Each correction is worth
+recording, because each was invisible in the result until it was found.
+
+**A thousandfold modelling error that produced numerically perfect agreement.**
+PSCAD's source magnitude is entered in kV, so currents record in kA and power in
+MW. The first version of this case had `Vm = 480 [kV]`: a 480 kV source draws
+72.08 kA exactly where a 480 V source draws 72.08 A, so every recorded NUMBER
+matched the 480 V closed form while the model was three orders of magnitude
+wrong, and the cross-check passed. Nothing in a ratio comparison can see this.
+What catches it is an absolute closed form in declared SI units, which is now
+what the channel `scale` fields carry. This generalises to every case that
+follows: **agreement on ratios is not agreement.**
+
+**Both tools must record at the same step.** After the reference moved to a 50 us
+output step, `case.json` still emitted at 250 us, so the comparator was
+interpolating OpenEMT across a transient with a 0.98 ms time constant. Fixing it
+moved steady-state agreement from 8e-4 to 2.5e-10, a factor of about 1e6, and
+phase A to 7e-15. An output-step mismatch is invisible in the result and looks
+exactly like solver error.
+
+**The source ramp is a time, not a toggle.** `Tc = 0.05 [s]` on `master:source3`
+needed roughly 300 ms to reach full output; the ramp-up method selector only
+chooses first-order lag or linear. Setting `Tc = 0` is what enables an
+energization comparison at all, and the energization window is a stronger test
+than the steady one because it exercises the trajectory.
+
+**The one real disagreement, left open.** Phases B and C differ by 3.6 A at
+t = 0, about 5% of the 72.08 A peak, decaying with 0.98 ms, the circuit's own L/R
+time constant, and gone by 10 ms. The signature identifies it: equal and opposite
+in B and C, exactly zero in A, so it scales with the EMF at t = 0 (0 for A,
+-/+339.4 V for B and C), while phase A agrees to 7e-15 over the same window.
+
+It was worth proving this is not a timing artifact. The steady window and phase A
+both pick -50 us exactly, one solver step, and reach 1e-10 to 1e-15 there; the
+energize window on phase B best-fits -32.5 us, a NON-integer fraction of a step,
+and only improves to 1.2e-2. A real time-base difference would be an integer step
+and would apply to all three phases equally.
+
+The cause is the first step: PSCAD records t = 0 as the pre-solve initial
+condition (all phases exactly zero) while OpenEMT's first sample is post-solve,
+which accounts for the one-step offset, and what remains is how each tool takes
+the first trapezoidal step when the source EMF is already nonzero at t = 0. That
+sets the DC offset the transient decays from.
+
+This is NOT tuned away. It is gated so it cannot grow, and a `settled` window
+from 5 tau onward exists to prove it is confined to the start (1.1e-4 there
+against 1.4e-2 over the full first cycle). Resolving it means deciding which
+tool's first step is right, which needs the analytical energization solution
+rather than another comparison. `VALIDATION.md` predicts that independent EMT
+programs disagree most on trajectories rather than fixed points; this is that
+prediction coming true on the first case, in the smallest circuit anyone would
+build.
+
+**Reading psout, reversing an earlier call.** The ASCII `.out` path was chosen to
+avoid parsing an undocumented binary format, which would brush against EULA
+section 8. `mhi-psout` is MHI's own published reader, so the objection does not
+apply: it is a vendor API. It is also about 2.4x smaller, keeps the run
+reopenable in PSCAD as a plot resource, and is self-describing, which removes the
+`dim="3"` column-arithmetic hazard entirely. The ASCII reader is kept as the
+fallback for a machine without Python; the two agree to 3.4e-14, the text
+format's own printing precision, and having two independent readers is how either
+gets checked. Python is confined to promotion (manual, machine-specific, already
+needs PSCAD); the gate stays pure Node so CI runs with neither installed.

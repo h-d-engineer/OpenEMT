@@ -76,7 +76,7 @@ gate is `node tests/reference/run.js`.
 
 | Case | Blocks | Tool | Result |
 |---|---|---|---|
-| `rl_series_divider` | `src`, `rlc` | PSCAD 5.1 Free / EMTDC, GFortran 13.2 | nrmse 8.3e-4 to 1.7e-3 over 24 cycles, peak error 3.3e-5, residual timing under 35 ns |
+| `rl_series_divider` | `src`, `rlc` | PSCAD 5.1 Free / EMTDC, GFortran 13.2 | Steady state 6e-14 (phase A) to 2.5e-10. Energization agrees to 7e-15 on phase A; phases B and C carry one open 5% first-step difference, decaying at the circuit time constant and gone by 10 ms |
 
 That case is a deliberate calibration, not a physics test: a linear R-L divider
 with a closed-form answer, chosen so any disagreement localises to the port
