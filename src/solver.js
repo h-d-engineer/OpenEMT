@@ -516,7 +516,11 @@ function simulate(nph, Tms, onChunk, dtUs, plotUs) {
 
   // Passive-history initialization (SPEC §2 "Passive-history initialization
   // from the power flow", §5 item 32). No-op unless solvePowerFlow() ran.
-  seedHistories(phEls, sEls, dt, nph);
+  // The count matters beyond diagnostics: a seeded run starts ENERGIZED and
+  // continuous, so it must not get the cold-start CDA at k=0 (see the step
+  // loop). Applying CDA to a correctly seeded start replaces an exact
+  // continuation with two backward-Euler half-steps and measurably degrades it.
+  const nSeeded = seedHistories(phEls, sEls, dt, nph);
 
   const D = topo.D;
 
@@ -869,7 +873,30 @@ function simulate(nph, Tms, onChunk, dtUs, plotUs) {
 
     // switch events, per phase copy: close at tc; open/clear at the first
     // branch-current zero crossing after arming at to.
-    let switched = false;
+    //
+    // ENERGIZATION IS A SWITCHING EVENT (2026-08-16, DECISIONS.md). A cold start
+    // applies the full source EMF to a network whose history registers are all
+    // zero, which is the same discontinuity as closing a breaker, and it needs
+    // the same treatment. Without this, the first trapezoidal step averages the
+    // real source value at t with a history register holding zero, so it
+    // delivers about HALF the correct step whenever the EMF is nonzero at t = 0.
+    // Found by the first external cross-check: on a series R-L the first step
+    // came out 1.65 A against an exact 3.33 A, an error of 2.3% of peak that
+    // then decays with the circuit time constant. The error scales with the EMF
+    // at t = 0, so it is invisible on any phase that happens to start at a
+    // voltage zero, which is exactly why no in-house check had caught it.
+    // Two backward-Euler half-steps bring that first step to within 0.03 A of
+    // the closed-form energization, a 52x improvement, using the CDA machinery
+    // already here. Applying CDA at energization is classical EMTP practice
+    // (Marti and Lin 1989), not a new method.
+    //
+    // ONLY WHEN THE START IS COLD. A power-flow-seeded run begins already
+    // energized, so t = 0 is a continuation and not a discontinuity, and there
+    // is nothing for CDA to damp. Forcing it there replaces an exact start with
+    // two backward-Euler half-steps: measured, it took the seeded fixtures from
+    // under 0.05% first-cycle deviation to about 1.5%, which is most of what
+    // SPEC section 5 item 32 exists to remove.
+    let switched = k === 0 && nSeeded === 0;
     sEls.forEach(e => { if (e.segCheck && e.segCheck(t)) switched = true; }); // spanning piecewise elements (saturable xfmr core)
     for (let p = 0; p < nph; p++) {
       phEls[p].forEach(e => {

@@ -3714,6 +3714,47 @@ console.log('gfm status:', els_stubs.stat.textContent);
  const errRlcC=Math.abs(vRlcC-vCap)/vCap*100, errCvA=Math.abs(vRlcC-expC)/expC*100;
  console.log('rlc-as-C: sim',vRlcC.toFixed(2),'V vs cap block',vCap.toFixed(2),'V (Δ'+errRlcC.toFixed(3)+'%), analytical',expC.toFixed(2),'V ('+errCvA.toFixed(2)+'%)',(errRlcC<0.1&&errCvA<2)?'PASS':'FAIL');
 
+ // (c2) ENERGIZATION FIRST STEP against the closed form (2026-08-16, DECISIONS.md).
+ // Found by the first external cross-check: a cold start applies full source EMF
+ // to zeroed history registers, and a plain trapezoidal step there averages the
+ // real source value with a zero, delivering about HALF the correct first step.
+ // Two backward-Euler half-steps (the CDA path, now triggered at k=0 on a cold
+ // start) fix it. This is a REFERENCE-FREE check: a series R-L closed at t=0 has
+ // an exact solution, so it pins the trajectory rather than a fixed point, which
+ // is precisely the class of error every other check here was blind to.
+ //
+ // The phase matters. The error scales with the source EMF at t=0, so a phase
+ // energizing at its own voltage zero shows nothing. Phase B (EMF = -0.866*Vpk
+ // at t=0) is where it bites, which is why this asserts on B and not A.
+ {
+  const Vll=480, Rsrc=0.1, Rl=5, Lh=5e-3, f=60, dtus=50;
+  S.blocks=[];S.wires=[];S.nextId=1;S.vconv='ll';
+  const src={id:1,type:'src',x:0,y:0,rot:0,params:{Vrms:Vll,f,Rs:Rsrc}};
+  const br={id:2,type:'rlc',x:100,y:0,rot:0,params:{R:Rl,L:Lh*1e3,C:-1}};
+  const g1={id:3,type:'gnd',x:0,y:80,rot:0,params:{}}, g2={id:4,type:'gnd',x:200,y:80,rot:0,params:{}};
+  S.blocks=[src,br,g1,g2];
+  S.wires=[{a:[1,1],b:[2,0]},{a:[2,1],b:[4,0]},{a:[1,0],b:[3,0]}];
+  const r=simulate(3,20,null,dtus,dtus);
+  if(r.err){console.log('energization first step: solver error',r.err,'FAIL');record('rlc','energization first step',false);}
+  else{
+   const dt=dtus*1e-6, wv=2*Math.PI*f, Vpk=Vll/Math.sqrt(3)*Math.SQRT2;
+   const Rt=Rsrc+Rl, Zm=Math.hypot(Rt,wv*Lh), th=Math.atan2(wv*Lh,Rt), tau=Lh/Rt, Ipk=Vpk/Zm;
+   const phi=-2*Math.PI/3;                       // phase B
+   const exact=Ipk*(Math.sin(wv*dt+phi-th)-Math.sin(phi-th)*Math.exp(-dt/tau));
+   const idx=r.curEls.findIndex(e=>e.b.id===2); // by BLOCK ID, never position
+   const got=-r.ic[idx][1][0];                  // phase B, first output sample
+   const errA=Math.abs(got-exact);
+   // Half-stepping produced 1.65 A against an exact 3.33 A: an error of 1.67 A.
+   // CDA lands within 0.04 A. The 0.25 A gate sits far below the defect and far
+   // above the method's own error, so it cannot pass if the fix is reverted.
+   const ok=errA<0.25;
+   console.log('energization first step (phase B): sim',got.toFixed(4),'A vs exact',exact.toFixed(4),
+     'A (err',errA.toFixed(4),'A, half-step defect was 1.67)',ok?'PASS':'FAIL');
+   record('rlc','energization first step',ok);
+  }
+  S.blocks=[];S.wires=[];S.nextId=1;S.vconv='ph';
+ }
+
  // (d) full 3-element series RLC (R,L,C all present) vs analytical |Z| divider
  const Rf=10, Lf=5e-3, Cf=100e-6;
  const vRlcFull=runDivider({type:'rlc',params:{R:Rf,L:5,C:100}});
