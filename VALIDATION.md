@@ -76,7 +76,7 @@ gate is `node tests/reference/run.js`.
 
 | Case | Blocks | Tool | Result |
 |---|---|---|---|
-| `rl_series_divider` | `src`, `rlc` | PSCAD 5.1 Free / EMTDC, GFortran 13.2 | nrmse 7.7e-4 to 2.5e-3 over 24 cycles, peak error 7.1e-4, residual timing 35 ns |
+| `rl_series_divider` | `src`, `rlc` | PSCAD 5.1 Free / EMTDC, GFortran 13.2 | nrmse 8.3e-4 to 1.7e-3 over 24 cycles, peak error 3.3e-5, residual timing under 35 ns |
 
 That case is a deliberate calibration, not a physics test: a linear R-L divider
 with a closed-form answer, chosen so any disagreement localises to the port

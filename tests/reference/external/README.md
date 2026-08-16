@@ -56,9 +56,7 @@ informs anything in `src/`.
 
 ## Workflow
 
-1. Build the case in PSCAD from primitives. Set **Output method = out**, not
-   psout: the ASCII path is trivially parseable, stable across versions, and
-   avoids parsing an undocumented binary format.
+1. Build the case in PSCAD from primitives. Set **Output method = psout**.
 2. Place an **Output Channel** per signal you intend to compare and put it on a
    graph. Naming a monitoring output on a component creates the signal but does
    not record it, and a run with no output channels still compiles, links, runs
@@ -67,6 +65,37 @@ informs anything in `src/`.
 3. Run it. Write `manifest.json` and `case.json`.
 4. `node tests/reference/promote.js <case-id>`
 5. `node tests/reference/run.js`
+
+## Reading the run: psout, with .out as the fallback
+
+`psout` is the default and preferred path. It uses MHI's own published reader
+(`mhi-psout` on PyPI), so it is a vendor API rather than anything resembling
+reverse engineering, which is what made the ASCII path preferable before the
+library was considered. The file is about 3x smaller (1.82 MB against 5.30 MB on
+the first case), it stays usable inside PSCAD as a plot resource so a case can be
+re-examined without re-running it, and it is self-describing: channels arrive as
+named calls with their per-phase traces nested underneath, so nothing depends on
+reconstructing column positions from a `dim` attribute. That last point matters,
+because a `dim="3"` channel spans three consecutive columns in the ASCII set and
+a naive one-column-per-channel read silently puts every later scalar on the wrong
+data.
+
+The ASCII reader in `pscad_out.js` is kept as the fallback for a machine without
+Python. The two were cross-validated on the same run and agree to **3.4e-14**
+relative, which is the `.out` format's own 15-digit printing precision. Two
+independent readers of one file is how either gets checked, so both stay.
+
+Promotion needs Python with `mhi-psout`:
+
+```bash
+python -m venv C:/dev/PSCAD_Verification/.venv
+C:/dev/PSCAD_Verification/.venv/Scripts/pip install mhi-psout
+export OPENEMT_PYTHON=C:/dev/PSCAD_Verification/.venv/Scripts/python.exe
+```
+
+The dependency lives only in promotion, which is manual, machine-specific, and
+already requires PSCAD. **The gate stays pure Node**: `run.js` reads the committed
+CSV and must keep running in CI on a machine with neither PSCAD nor Python.
 
 ## Status: active or draft
 

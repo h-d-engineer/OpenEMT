@@ -21,9 +21,64 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const { execFileSync } = require('child_process');
 const { readOutputSet } = require('./pscad_out.js');
+
+// Read a finished EMTDC run in whichever format the manifest declares.
+//
+// "psout" is the default and the preferred path: it uses MHI's own published
+// reader (mhi-psout on PyPI), so it is a vendor API rather than anything
+// resembling reverse engineering; the file is about 3x smaller than the ASCII
+// set (1.82 MB against 5.30 MB measured on this case); it stays usable inside
+// PSCAD as a plot resource, so a case can be re-examined without re-running it;
+// and its structure is self-describing, with channels arriving as named calls
+// and their per-phase traces nested underneath. That last point removes the one
+// place the ASCII reader can go wrong silently, where a dim=3 channel spans
+// three columns and a naive one-column-per-channel read puts every later scalar
+// on the wrong data.
+//
+// "out" is kept as the fallback for a machine without Python. The two paths were
+// cross-validated against each other on the same run and agreed to 3.4e-14
+// relative, which is the ASCII format's own 15-digit printing precision. Keeping
+// both is worth the small cost: two independent readers of the same file is how
+// either one gets checked.
+//
+// The Python dependency lives ONLY here. Promotion is manual, machine-specific
+// and already requires a PSCAD installation. The gate (run.js) reads the
+// committed CSV and must keep running in CI with neither PSCAD nor Python.
+function readRun(buildDir, proj, method) {
+  if (method !== 'psout') return readOutputSet(buildDir, proj);
+
+  const psout = path.join(buildDir, proj + '.psout');
+  if (!fs.existsSync(psout)) {
+    throw new Error('manifest declares outputMethod "psout" but ' + psout + ' does not exist.\n'
+      + '  Set Output method = psout in the project settings and run again.');
+  }
+  const py = process.env.OPENEMT_PYTHON || 'python';
+  const tmp = path.join(os.tmpdir(), 'openemt-psout-' + process.pid + '.csv');
+  try {
+    execFileSync(py, [path.join(__dirname, 'psout_export.py'), psout, tmp], { stdio: 'pipe' });
+  } catch (e) {
+    const detail = (e.stderr && e.stderr.toString().trim()) || e.message;
+    throw new Error('psout export failed using "' + py + '".\n  ' + detail
+      + '\n  Set OPENEMT_PYTHON to an interpreter with mhi-psout installed, or set\n'
+      + '  outputMethod to "out" in the manifest to use the ASCII reader instead.');
+  }
+  const lines = fs.readFileSync(tmp, 'utf8').trim().split(/\r?\n/);
+  fs.unlinkSync(tmp);
+  const head = lines[0].split(',');
+  const t = [], data = {};
+  head.slice(1).forEach(h => { data[h] = []; });
+  for (let i = 1; i < lines.length; i++) {
+    const v = lines[i].split(',');
+    t.push(+v[0]);
+    head.slice(1).forEach((h, c) => data[h].push(+v[c + 1]));
+  }
+  return { t, data, channels: head.slice(1).map(n => ({ name: n })), source: proj + '.psout' };
+}
 
 const ROOT = path.join(__dirname, 'external');
 
@@ -89,7 +144,7 @@ function main() {
   const buildDir = path.join(work, builds[0]);
 
   let set;
-  try { set = readOutputSet(buildDir, proj); }
+  try { set = readRun(buildDir, proj, man.reference.outputMethod); }
   catch (e) { die(e.message); }
 
   // Only the channels the manifest maps are promoted. An unmapped channel is

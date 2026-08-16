@@ -3,12 +3,12 @@
     <param name="creator" value="hivan,1786880454" />
     <param name="time_duration" value="1" />
     <param name="time_step" value="50" />
-    <param name="sample_step" value="250" />
+    <param name="sample_step" value="50" />
     <param name="chatter_threshold" value=".001" />
     <param name="branch_threshold" value=".0005" />
     <param name="StartType" value="0" />
     <param name="startup_filename" value="$(Namespace).snp" />
-    <param name="PlotType" value="1" />
+    <param name="PlotType" value="2" />
     <param name="output_filename" value="$(Namespace).out" />
     <param name="SnapType" value="0" />
     <param name="SnapTime" value="0.3" />
@@ -183,7 +183,7 @@
     <param name="gc_ch_mem" value="false" />
     <param name="gc_ch_ptr" value="false" />
     <param name="gc_ch_rec" value="false" />
-    <param name="revisor" value="hivan, 1786888063" />
+    <param name="revisor" value="hivan, 1786896394" />
     <param name="labels" value="" />
   </paramlist>
   <Layers />

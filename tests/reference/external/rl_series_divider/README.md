@@ -65,11 +65,15 @@ become a fitted delay.
 
 | Metric | Result |
 |---|---|
-| nrmse | 7.7e-4 to 2.5e-3 across the three phases |
-| Peak error | -7.1e-4 |
-| Residual event offset | 35 ns |
+| nrmse | 8.3e-4 to 1.7e-3 across the three phases |
+| Peak error | -3.3e-5, and 2.4e-9 on phase B |
+| Residual event offset | 6 to 35 ns |
 | Fundamental amplitude | within 0.07% |
 | Fundamental phase | within 0.003 deg |
+
+Recorded at `plotUs = dtUs = 50 us`. The first promotion used a 250 us output
+step, and the linear interpolation that forced onto the comparison cost a factor
+of twenty in peak error (-7.1e-4 against -3.3e-5). Record at the solution step.
 
 **And the part worth more than the agreement:** both tools sit **0.26 degrees
 from the closed form, in the same direction**. That is the trapezoidal
@@ -85,6 +89,25 @@ documented 0.1 ohm resistive. It was not. The whole 1.3 degrees was the recordin
 offset, and after correcting it the source parameterization is confirmed correct.
 Recorded here because the suspicion was reasonable and someone will have it
 again.
+
+## Source component, read from the .pscx
+
+Three parameters are worth knowing before rebuilding this case, because two of
+them are misleading.
+
+`Tc = 0.05 [s]` is the ramp. There is no disable toggle; the ramp-up method
+selector only chooses first-order lag (the default here) or linear. Setting the
+ramp TIME to zero is what removes it.
+
+`Phi1 = 80.0 [deg]` sits next to `Z1 = 0.1 [ohm]` and is **inert** in this
+configuration. The effective impedance is 0.1 ohm resistive: 0.1 ohm at 80
+degrees would predict a 72.65 A peak against the 72.0802 A measured. This is what
+made the source impedance look wrong during calibration.
+
+`Vm` is stored as `480 [kV]` while the run demonstrably behaves as 480 V
+line-to-line, three orders of magnitude apart. Worth confirming in the dialog
+which field is live, because a stored parameter that disagrees with the
+behaviour will mislead anyone rebuilding from the recipe.
 
 ## Channels
 
@@ -106,10 +129,10 @@ full EMF from t = 0. Only the steady window is comparable until the ramp is
 disabled, which is the follow-up that unlocks an energization-transient window,
 and that window would be a genuinely stronger check than this one.
 
-**Re-record at plotUs = dtUs = 50 us.** The residual 0.25% is at the level of
-linear interpolation onto a 250 us output grid. Recording at the solution step
-removes the interpolation entirely and should take the residual to the numerical
-floor.
+**Trim the duration once the ramp is gone.** `reference.csv` is 2.0 MB at 1 s and
+a 50 us output step. With the ramp removed the circuit settles in about 5 ms, so
+100 ms of run is ample and the committed trace drops to roughly 200 KB. Do this
+before the case count grows.
 
 ## Rebuilding this case by hand
 
@@ -121,5 +144,8 @@ sequence impedance 0.1 ohm resistive, base 1 MVA / 480 V. Series RLC branch with
 R = 5 ohm, L = 0.005 H and the capacitor absent. Source neutral and branch far
 end both to ground. Output Channels on the branch current (3-phase), the source
 current (3-phase), and the source P, Q, Vrms and theta, all placed on a graph so
-EMTDC records them. Project settings: 1 s duration, 50 us solution step, 250 us
-plot step, GFortran 13.2, output method `out`.
+EMTDC records them. Project settings: 1 s duration, 50 us solution step, 50 us
+plot step, GFortran 13.2, output method `psout`.
+
+A schematic capture is in `pscad/schematic.png`, which is the part that survives
+losing access to PSCAD.
