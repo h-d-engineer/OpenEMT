@@ -6,3 +6,10 @@
 *.png binary
 *.pdf binary
 *.zip binary
+
+# External reference cases are hashed artifacts, not source. Their manifest
+# records a sha256 of each file, and run.js re-checks it on every run, so a
+# line-ending rewrite on checkout would make a fresh clone fail its own
+# integrity check on a file nobody touched. PSCAD writes .pscx with CRLF, which
+# the repo-wide eol=lf above would silently normalize. Preserve bytes exactly.
+tests/reference/external/** -text
