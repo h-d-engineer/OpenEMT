@@ -1,0 +1,141 @@
+{
+  "id": "rl_series_divider",
+  "status": "active",
+  "title": "Three-phase 480 V source through a series R-L branch to ground",
+  "purpose": "Calibration case. Its job is to prove the OpenEMT-to-PSCAD translation recipe (voltage convention, phase order, channel units, time base), not to test solver physics. The answer is known in closed form, so any disagreement localises to the port.",
+  "case": "case.json",
+  "reference": {
+    "tool": "PSCAD",
+    "edition": "5.1 Free Edition",
+    "build": "5.1.0.0 (PscadFree.exe file version; confirm against Help > About)",
+    "solver": "EMTDC",
+    "compiler": "GFortran 13.2",
+    "outputMethod": "out",
+    "dtUs": 50,
+    "plotUs": 250,
+    "durationS": 1,
+    "interpolatedSwitching": "n/a (no switching in this case)",
+    "sourceRamp": "PRESENT. P reaches 62% of final at 100 ms and 99.98% at 500 ms, so the source EMF is ramped over roughly the first 300 ms. OpenEMT's src block applies full EMF from t=0, so only the steady window is comparable until the ramp is disabled in PSCAD. Quantifying or removing the ramp is the follow-up that unlocks an energization-transient window.",
+    "runDate": "2026-08-16",
+    "workdir": "C:/dev/PSCAD_Verification/Tests",
+    "project": "rl_series_divider",
+    "promotedOn": "2026-08-16",
+    "timeOffsetUs": -50,
+    "timeOffsetWhy": "One solver time step. EMTDC samples an output channel at the top of its timestep loop, so a recorded value carries the previous step's solution, while OpenEMT records the step it just solved. Measured by scanning the offset that minimises nrmse over the steady window: the minimum sits exactly on -50 us, equal to dtUs, and takes nrmse from 1.90e-2 to 2.5e-3. A recording convention, not a physics difference.",
+    "sourceImpedance": "0.1 ohm RESISTIVE, as documented. This was queried during calibration because the raw phase disagreed by 1.3 deg, but that was entirely the output time-base offset above. After correction both tools sit 0.26 deg from the closed form in the SAME direction, which is shared trapezoidal discretization at 50 us rather than a source parameterization error."
+  },
+  "channels": [
+    {
+      "pscad": "I3P_RLC1:A",
+      "unit": "A",
+      "scale": -1,
+      "openemt": {
+        "blockId": 2,
+        "signal": "I",
+        "phase": 0
+      },
+      "scaleWhy": "Current direction convention. PSCAD's branch ammeter and OpenEMT's rlc branch current are defined in opposite senses relative to their terminal ordering, so the traces are 180 deg apart with identical magnitude. Neither is wrong; the mapping declares it. The comparator caught this cleanly: peakErr stayed at 3e-5 while nrmse read 2.0, which is the amplitude-versus-phase discrimination the break-test asserts."
+    },
+    {
+      "pscad": "I3P_RLC1:B",
+      "unit": "A",
+      "scale": -1,
+      "openemt": {
+        "blockId": 2,
+        "signal": "I",
+        "phase": 1
+      },
+      "scaleWhy": "Current direction convention. PSCAD's branch ammeter and OpenEMT's rlc branch current are defined in opposite senses relative to their terminal ordering, so the traces are 180 deg apart with identical magnitude. Neither is wrong; the mapping declares it. The comparator caught this cleanly: peakErr stayed at 3e-5 while nrmse read 2.0, which is the amplitude-versus-phase discrimination the break-test asserts."
+    },
+    {
+      "pscad": "I3P_RLC1:C",
+      "unit": "A",
+      "scale": -1,
+      "openemt": {
+        "blockId": 2,
+        "signal": "I",
+        "phase": 2
+      },
+      "scaleWhy": "Current direction convention. PSCAD's branch ammeter and OpenEMT's rlc branch current are defined in opposite senses relative to their terminal ordering, so the traces are 180 deg apart with identical magnitude. Neither is wrong; the mapping declares it. The comparator caught this cleanly: peakErr stayed at 3e-5 while nrmse read 2.0, which is the amplitude-versus-phase discrimination the break-test asserts."
+    },
+    {
+      "pscad": "P_Source1",
+      "unit": "W",
+      "scale": 1,
+      "openemt": null,
+      "note": "Terminal power delivered into the load, NOT EMF power: measured 38967.27 W matches 3*I^2*R_load = 38967.6 W, not 3*I^2*(Rs+R) = 39745 W. Left unmapped until an OpenEMT signal with the same definition is chosen."
+    },
+    {
+      "pscad": "Q_Source1",
+      "unit": "var",
+      "scale": 1,
+      "openemt": null,
+      "note": "Terminal reactive power, 14690.75 var measured against 14690.5 var predicted."
+    }
+  ],
+  "unmappedByDesign": {
+    "Vrms_Source1": "Constant 1.0 for the whole run including during the ramp, so it is the commanded per-unit setpoint and not a measurement of anything. Not comparable.",
+    "Theta_Source1": "Constant 0.0, the source's phase parameter echoed back. Not a measurement.",
+    "I3P_Source1": "Identical to I3P_RLC1 to 15 digits (series circuit). Recorded as a redundancy check on the PSCAD side, not compared."
+  },
+  "windows": [
+    {
+      "name": "steady",
+      "from": 0.6,
+      "to": 1,
+      "comment": "Twenty-four whole cycles at 60 Hz, entirely after the source ramp. Integer cycles per the CLAUDE.md RMS rule. An upward zero crossing is declared so the residual timing difference is measured and reported on every run rather than being absorbed into nrmse.",
+      "gate": {
+        "*": {
+          "nrmse": 0.01,
+          "peakErr": 0.005
+        }
+      },
+      "event": {
+        "type": "cross",
+        "level": 0,
+        "dir": "up",
+        "after": 0.62
+      }
+    }
+  ],
+  "expected": {
+    "comment": "Closed form for a 480 V line-to-line source, Rs = 0.1 ohm resistive, load R = 5 ohm and L = 5 mH, at 60 Hz. Hand-derived, independent of both tools.",
+    "Vphase_rms_V": 277.12813,
+    "XL_ohm": 1.8849556,
+    "Ztotal_ohm": 5.4371849,
+    "Irms_A": 50.969049,
+    "Ipeak_A": 72.081231,
+    "currentLag_deg": 20.2843,
+    "Pload_W": 38967.63,
+    "Qload_var": 14690.5,
+    "tau_ms": 0.98039
+  },
+  "measuredInReference": {
+    "comment": "Read off the promoted PSCAD trace over 12 integer cycles ending at t = 1.0 s, before any OpenEMT run. Recorded here so the calibration discrepancy below cannot be quietly forgotten.",
+    "Ipeak_A": 72.080158,
+    "Irms_A": 50.904766,
+    "currentLag_deg": 21.6042,
+    "Ztotal_ohm": 5.444051,
+    "Pload_W": 38967.2749,
+    "Qload_var": 14690.7515
+  },
+  "files": {
+    "reference": "reference.csv",
+    "sha256": {
+      "reference.csv": "faa4202d96c51446930626544d0d08b56cd55fb8eebfbf0335782f83fdfea1fa",
+      "rl_series_divider.pscx": "d39897ca07f6ecee449e74b952b5f5b6f19726ca54c41ad8a8970f4b9f30bb15"
+    },
+    "samples": 4001,
+    "tStart": 0,
+    "tEnd": 1,
+    "descriptionFile": "rl_series_divider.infx"
+  },
+  "calibrationResult": {
+    "comment": "What this case established, which is its whole purpose.",
+    "currentDirection": "180 deg convention difference, declared as scale -1.",
+    "outputTimeBase": "PSCAD lags OpenEMT by exactly one 50 us solver step.",
+    "afterCorrection": "nrmse 2.5e-3 over 24 cycles; fundamental amplitude within 0.07%; fundamental phase within 0.003 deg.",
+    "versusClosedForm": "Both tools 0.26 deg from the analytical lag, in the same direction, which is the trapezoidal discretization they share.",
+    "residual": "The remaining 0.25% is at the level of linear interpolation onto a 250 us output grid. Re-recording at plotUs = dtUs = 50 us should remove it."
+  }
+}

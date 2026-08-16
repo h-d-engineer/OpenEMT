@@ -44,9 +44,10 @@
     "CITATION.cff"
   ],
   "scripts": {
-    "test": "node smoke_test.js && node api/test_api.js",
+    "test": "node smoke_test.js && node api/test_api.js && node tests/reference/compare_test.js && node tests/reference/run.js",
     "smoke": "node smoke_test.js",
     "apitest": "node api/test_api.js",
+    "xcheck": "node tests/reference/compare_test.js && node tests/reference/run.js",
     "prepublishOnly": "node smoke_test.js && node api/test_api.js"
   },
   "dependencies": {

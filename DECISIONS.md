@@ -3986,3 +3986,88 @@ are average-value models and PSCAD's library equivalents are detailed switching
 models, so a pointwise waveform comparison between them is not like-for-like.
 The legitimate check is envelope and fixed-point agreement, declared as such in
 the manifest, rather than a waveform match this tool is not claiming to make.
+
+## 2026-08-16: the first cross-check against an independent EMT program
+
+Item 9's missing reference class now has one case. Infrastructure in
+`tests/reference/` (reader, comparator, promotion script, gate), first case in
+`tests/reference/external/rl_series_divider/`. Nothing in `src/` changed and the
+build stays byte-identical.
+
+**Three zones with a one-way promotion, because the trace's natural home is the
+worst place for it.** PSCAD's build directory holds object files, generated
+Fortran, the linked executable, LicenseConfig.cfg and the output trace together;
+Clean wipes it and a rebuild overwrites it. A reference left there is derived
+state that can vanish or be silently replaced with no record of which case
+produced it, which is the `pfInit`/`pfV` hazard again. So the PSCAD working tree
+is disposable and outside the repo, the committed set is immutable and hashed,
+and `promote.js` is the only path between them: it refuses to overwrite a trace
+whose hash differs, and `run.js` re-checks the hash on every run.
+
+**The manifest is simultaneously the comparator's input and the EULA section 12
+disclosure.** MHI's licence permits publishing benchmark results and requires,
+if you do, full public disclosure of methodology, parameters, platform, dates
+and version. Those are the same fields the comparator needs, so there is one
+artifact rather than two, and `promote.js` refuses to run while any is missing.
+The placeholder check tests by PREFIX, because the natural way to write one is
+"TODO read this from Help > About" and an equality test waves that through.
+
+**The comparison metric is a vector, and that decision paid for itself on the
+first run.** Pointwise max error is the intuitive gate and the wrong one: two EMT
+programs differ in time step, switching interpolation and initialization, so they
+diverge pointwise while agreeing physically, and worse, a max-error gate reports
+a TIMING difference as an AMPLITUDE error. The comparator instead reports nrmse,
+peak error and event-instant offset separately, break-tested (`compare_test.js`)
+to confirm a pure gain error moves peak error and leaves offset at zero while a
+pure time shift does the reverse. On the very first comparison it returned
+peakErr 3e-5 with nrmse 2.0: right magnitude, wrong phase, in one line. A max
+error would have said "144 A discrepancy on a 72 A signal" and pointed nowhere.
+
+**Two convention differences found, both declared rather than silently
+corrected.** The branch-current direction is 180 degrees apart (a two-terminal
+ammeter's positive sense is defined by terminal ordering and neither tool is
+wrong), declared as `scale: -1`. And EMTDC samples an output channel at the top
+of its timestep loop, so a recorded value carries the previous step's solution
+while OpenEMT records the step it just solved: a fixed one-step lag, measured by
+scanning for the offset that minimises nrmse, with the minimum landing exactly on
+50 us and taking nrmse from 1.90e-2 to 2.5e-3. Declared as `timeOffsetUs`, and
+`run.js` refuses any value that is not a whole number of solver steps so it can
+correct a recording convention but never become a fitted delay absorbing real
+timing error.
+
+**The result worth keeping.** After those corrections the two tools agree to
+nrmse 7.7e-4 to 2.5e-3 over 24 cycles, with 35 ns of residual timing. But the
+stronger fact is that both sit **0.26 degrees from the closed form in the same
+direction**: the trapezoidal discretization at a 50 us step, reproduced by two
+independent implementations. That is better evidence of doing the same thing than
+the agreement itself.
+
+**A suspicion raised and retracted.** Before the time-base offset was found the
+raw phase disagreed with the closed form by 1.3 degrees, which looked like the
+PSCAD source impedance not being the documented 0.1 ohm resistive. The whole 1.3
+degrees was the recording offset; the parameterization is correct. Recorded
+because the inference was reasonable and will occur to someone again.
+
+**Calibrate where a disagreement means the harness is broken.** `VALIDATION.md`
+names saturable-transformer inrush, MOV clamp and GFM limiter backoff as the
+sharpest cases, and they are the right targets and the wrong first move. The
+first case built here was a series R-L-C at Q = 1000 ringing at 159 Hz with a 2 s
+decay against a 0.5 s run: nearly an open circuit at 60 Hz drawing 0.12 A, never
+reaching steady state, maximally sensitive to exactly the differences a
+calibration must not depend on. It is kept as `rlc_series_hiQ_resonance` for
+later, where that sensitivity becomes the point, and a well-damped R-L divider
+took its place.
+
+**Two operational findings for anyone building the next case.** A PSCAD run
+records only what an Output Channel registers; naming a monitoring output on a
+component creates the signal but not the recording, and a run with no output
+channels still compiles, links, runs and writes a description file with an empty
+channel list, so `pscad_out.js` detects that and says so. And a `dim="3"` channel
+occupies three consecutive flat columns, which makes the index sequence jump
+(1, 4, 7, 8, ...); assuming one column per channel silently shifts every scalar
+after the first vector channel onto the wrong data.
+
+Output method is ASCII `out`, never binary `psout`: it is stable and readable,
+and it avoids parsing an undocumented binary format, which would brush against
+EULA section 8. Cases are built from primitives, never copied from a bundled
+PSCAD example, and OpenEMT's use of the tool is strictly black-box oracle.

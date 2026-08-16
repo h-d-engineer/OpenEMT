@@ -36,17 +36,18 @@ independent of the code under test.
   `tests/fixtures/` or `examples/`. Catches wiring typos and cross-block
   regressions the inline tests cannot, but its "reference" is the
   hand-verified steady state of that file, not an external tool.
-- **reference-tool** (a commercial or independently-developed EMT program):
-  **not yet present for any block.** This is the one remaining gap for item 9
-  (see the scoreboard below, and "Remaining work").
+- **reference-tool** (a commercial or independently-developed EMT program): the
+  strongest class, and the one item 9 is still open for. **First case landed
+  2026-08-16** (`rlc`/`src`, see "Cross-checked against a reference tool" below);
+  every other block remains unchecked against anything outside this repo.
 
 ## Scoreboard
 
-**0 of 36 block types have been cross-checked against a commercial or
-independently-developed EMT program.** Every block is checked, and the harness
-gates on those checks, but the references are all in-house: closed-form phasors,
-a self-contained nodal helper, and structural properties. That is why the README
-carries an AS-IS notice, and it is the honest state of the project.
+**2 of 36 block types have been cross-checked against an independently
+developed EMT program** (`src` and `rlc`, one case, 2026-08-16). For the other
+34 the references are all in-house: closed-form phasors, a self-contained nodal
+helper, and structural properties. That is why the README carries an AS-IS
+notice, and it is the honest state of the project.
 
 Not every block benefits equally from an external check, so the table ranks them
 by **cross-check priority**: how much a commercial reference would tell you that
@@ -66,6 +67,25 @@ judgement, stated so it can be argued with:
 | **High** | `xfmr` (saturation), `mov`, `gfm`, `gfl`, `syncgen`, `im`, `brk`, `zrel`, `gtrip`, `hvdc`, `wt4`, `fdline` | Inrush and clamp trajectories, converter-control and limiter behaviour under disturbance, machine swing and start transients, arc-free current-zero clearing, relay pickup timing on a real swing, and frequency-dependent line response. These are where independent EMT programs most often disagree with each other. |
 | **Medium** | `pq`, `zip`, `cpl`, `svc`, `vsw`, `relay`, `pfc`, `batt`, `dcdc`, `pv`, `xfmr3`, `xfmr3w`, `tline` | Steady state is pinned analytically; the approach path, control-loop damping, and switching instants are not. Constant-power behaviour behind an impedance (`pq`, `zip`, `cpl`) is the known-fragile corner, see the CLAUDE.md traps. |
 | **Low** | `src`, `line`, `cap`, `rlc`, `rlcp`, `tap`, `fault`, `bus`, `scale`, `gnd`, `probe` | Linear or structural. Already checked against an exact phasor or a node identity, several at 1e-9 or exact. |
+
+### Cross-checked against a reference tool
+
+Cases live in [`tests/reference/external/`](tests/reference/external/), one folder
+each, with the trace, the OpenEMT circuit, a manifest and the rebuild recipe. The
+gate is `node tests/reference/run.js`.
+
+| Case | Blocks | Tool | Result |
+|---|---|---|---|
+| `rl_series_divider` | `src`, `rlc` | PSCAD 5.1 Free / EMTDC, GFortran 13.2 | nrmse 7.7e-4 to 2.5e-3 over 24 cycles, peak error 7.1e-4, residual timing 35 ns |
+
+That case is a deliberate calibration, not a physics test: a linear R-L divider
+with a closed-form answer, chosen so any disagreement localises to the port
+rather than the solver. It found two convention differences, both now declared
+rather than corrected silently (a 180 degree branch-current direction, and a
+one-solver-step offset in when EMTDC samples an output channel). The finding
+worth carrying forward is that after those corrections **both tools sit 0.26
+degrees from the closed form in the same direction**, which is the trapezoidal
+discretization they share, reproduced independently.
 
 If you have access to PSCAD, PSS/E, PowerFactory, EMTP-RV or similar, a single
 **High**-row block is the most valuable contribution available to this project.
@@ -202,9 +222,13 @@ signal for any future loosening:
 
 ## Remaining work
 
-The **reference-tool** class is not yet present for any block, which is the
-last piece before item 9 can be struck from SPEC §5. The scoreboard above ranks
-where it would matter most; the three sharpest cases are the
+The **reference-tool** class now has one case (`src` and `rlc`) and needs the
+High row before item 9 can be struck from SPEC §5. The infrastructure is no
+longer the obstacle: the reader, comparator, promotion script and gate are in
+`tests/reference/`, and a new case is a manifest plus a PSCAD build. What is left
+is authoring cases, which is manual GUI work because PSCAD Free has no Python
+API. The scoreboard above ranks where it would matter most; the three sharpest
+cases are the
 saturable-transformer inrush transient, the MOV clamp dynamics, and the GFM
 limiter's EMF-backoff trajectory, because for each of those no closed form
 exists and the current analytical check is the same steady-state fact the

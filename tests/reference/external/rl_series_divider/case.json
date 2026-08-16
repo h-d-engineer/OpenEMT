@@ -1,0 +1,62 @@
+{
+ "webemt": 1,
+ "vconv": "ll",
+ "sim": {
+  "duration": 1000,
+  "dtUs": 50,
+  "plotUs": 250,
+  "nph": 3,
+  "pfinit": false
+ },
+ "blocks": [
+  {
+   "id": 1,
+   "type": "src",
+   "x": 40,
+   "y": 100,
+   "params": { "Vrms": 480, "f": 60, "Rs": 0.1 },
+   "rot": 0
+  },
+  {
+   "id": 2,
+   "type": "rlc",
+   "x": 200,
+   "y": 104,
+   "params": { "R": 5, "L": 5, "C": -1 },
+   "rot": 0
+  },
+  {
+   "id": 3,
+   "type": "gnd",
+   "x": 18,
+   "y": 180,
+   "params": {},
+   "rot": 0
+  },
+  {
+   "id": 4,
+   "type": "gnd",
+   "x": 262,
+   "y": 180,
+   "params": {},
+   "rot": 0
+  },
+  {
+   "id": 5,
+   "type": "probe",
+   "x": 94,
+   "y": 54,
+   "params": {},
+   "rot": 0
+  }
+ ],
+ "wires": [
+  { "a": [1, 1], "b": [2, 0] },
+  { "a": [2, 1], "b": [4, 0] },
+  { "a": [1, 0], "b": [3, 0] },
+  { "a": [5, 0], "b": [2, 0] }
+ ],
+ "plots": [
+  { "id": 10, "title": "Load current", "auto": "I", "sigs": [] }
+ ]
+}
