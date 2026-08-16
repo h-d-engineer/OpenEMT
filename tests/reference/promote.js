@@ -214,4 +214,6 @@ function main() {
   if (pscxHash) console.log('             ' + pscxHash.slice(0, 16) + '  ' + proj + '.pscx');
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = { readRun, sha256 };
