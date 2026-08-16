@@ -12,4 +12,4 @@
 # line-ending rewrite on checkout would make a fresh clone fail its own
 # integrity check on a file nobody touched. PSCAD writes .pscx with CRLF, which
 # the repo-wide eol=lf above would silently normalize. Preserve bytes exactly.
-tests/reference/external/** -text
+verification/** -text

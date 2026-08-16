@@ -5006,6 +5006,26 @@ console.log('gfm status:', els_stubs.stat.textContent);
  S.vconv='ph'; // global, leaks into anything that runs after this (CLAUDE.md)
 }
 
+// ---- the verification registry matches the case manifests ----
+// The cross-check table in VALIDATION.md is generated from verification/*/*/
+// manifest.json, and build.py parses that table into the in-app verification
+// note. So the chain is manifest -> table -> build -> badge, and a hand edit
+// anywhere in the middle would make the app assert something no case supports.
+// That already happened once in the other direction: the app spent a day telling
+// every user no block had been cross-checked while two had. Delegated to
+// registry.js --check so there is one implementation of "what the table should
+// say", not two.
+{
+  const { spawnSync } = require('child_process');
+  const pathMod = require('path');
+  const r = spawnSync(process.execPath, [pathMod.join(__dirname, 'tests', 'reference', 'registry.js'), '--check'],
+    { encoding: 'utf8' });
+  const ok = r.status === 0;
+  console.log('verification registry in sync:', ok ? 'PASS' : 'FAIL',
+    ok ? '' : ((r.stderr || '') + (r.stdout || '')).trim().split('\n')[0]);
+  record('validation', 'registry matches manifests', ok);
+}
+
 // ---- VALIDATION.md scoreboard coverage ----
 // The scoreboard is the public answer to "how much of this is verified, and
 // where are the holes", so a block that never reaches it is worse than an

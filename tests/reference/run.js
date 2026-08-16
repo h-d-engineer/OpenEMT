@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Hiva Nasiri. Commercial licensing: see LICENSING.md
 // tests/reference/run.js - the external cross-check gate.
 //
-// For every case under external/: load its OpenEMT circuit, simulate it, map
+// For every case under verification/<TOOL>/: load its OpenEMT circuit, simulate it, map
 // the declared channels onto the promoted reference trace, and score each
 // window with the comparator.
 //
@@ -25,7 +25,7 @@ const crypto = require('crypto');
 const { OpenEMT } = require('../../api/core.js');
 const { compareWindow, applyGates, fmt } = require('./compare.js');
 
-const ROOT = path.join(__dirname, 'external');
+const ROOT = path.join(__dirname, '..', '..', 'verification');
 
 function readCsv(file) {
   const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(s => s.trim());
@@ -53,12 +53,33 @@ function simSeries(emt, runId, map) {
   return { y: q.series[ph] };
 }
 
-function runCase(id) {
-  const dir = path.join(ROOT, id);
+// Cases live at verification/<TOOL>/<case-id>/. The tool tier is not tidiness:
+// the CONVENTIONS are properties of the tool, not the case (PSCAD records kA when
+// the source is entered in kV, its branch ammeter sign is opposite to ours, its
+// output lags one solver step). Grouping by tool gives those a single home in
+// verification/<TOOL>/README.md so case two inherits them instead of
+// rediscovering them, which is exactly what case one had to do.
+function listCases(only) {
+  if (!fs.existsSync(ROOT)) return [];
+  const out = [];
+  for (const tool of fs.readdirSync(ROOT)) {
+    const td = path.join(ROOT, tool);
+    if (!fs.statSync(td).isDirectory()) continue;
+    for (const id of fs.readdirSync(td)) {
+      if (!fs.existsSync(path.join(td, id, 'manifest.json'))) continue;
+      if (only && id !== only && tool + '/' + id !== only) continue;
+      out.push({ tool, id, dir: path.join(td, id) });
+    }
+  }
+  return out;
+}
+
+function runCase(c) {
+  const { id, dir } = c;
   const man = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
   const status = man.status || 'draft';
   const gating = status === 'active';
-  const out = { id, status, gating, rows: [], notes: [], fails: 0, ran: false };
+  const out = { id, tool: c.tool, status, gating, rows: [], notes: [], fails: 0, ran: false };
 
   const refFile = path.join(dir, man.files && man.files.reference || 'reference.csv');
   if (!fs.existsSync(refFile)) {
@@ -138,16 +159,13 @@ function runCase(id) {
 
 function main() {
   const only = process.argv[2];
-  if (!fs.existsSync(ROOT)) { console.log('no external reference cases yet'); return; }
-  const ids = fs.readdirSync(ROOT)
-    .filter(f => fs.existsSync(path.join(ROOT, f, 'manifest.json')))
-    .filter(f => !only || f === only);
-  if (!ids.length) { console.log('no external reference cases' + (only ? ' matching "' + only + '"' : '')); return; }
+  const cases = listCases(only);
+  if (!cases.length) { console.log('no verification cases' + (only ? ' matching "' + only + '"' : '')); return; }
 
   let hardFails = 0;
-  for (const id of ids) {
-    const r = runCase(id);
-    console.log('\n=== ' + r.id + '  [' + r.status + (r.gating ? ', gating' : ', reported only') + '] ===');
+  for (const c of cases) {
+    const r = runCase(c);
+    console.log('\n=== ' + r.tool + '/' + r.id + '  [' + r.status + (r.gating ? ', gating' : ', reported only') + '] ===');
     if (r.stat) console.log('    ' + r.stat);
     for (const row of r.rows) {
       const m = row.m;
@@ -164,8 +182,8 @@ function main() {
     else if (r.fails) console.log('  (' + r.fails + ' issue(s), not gating because this case is draft)');
   }
 
-  if (hardFails) { console.log('\n==== ' + hardFails + ' external cross-check failure(s) ===='); process.exit(1); }
-  console.log('\n==== external cross-checks green ====');
+  if (hardFails) { console.log('\n==== ' + hardFails + ' verification failure(s) ===='); process.exit(1); }
+  console.log('\n==== verification green: ' + cases.length + ' case(s) ====');
 }
 
 main();

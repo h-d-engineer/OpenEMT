@@ -8,7 +8,7 @@
     <param name="branch_threshold" value=".0005" />
     <param name="StartType" value="0" />
     <param name="startup_filename" value="$(Namespace).snp" />
-    <param name="PlotType" value="1" />
+    <param name="PlotType" value="2" />
     <param name="output_filename" value="$(Namespace).out" />
     <param name="SnapType" value="0" />
     <param name="SnapTime" value="0.3" />
@@ -183,7 +183,7 @@
     <param name="gc_ch_mem" value="false" />
     <param name="gc_ch_ptr" value="false" />
     <param name="gc_ch_rec" value="false" />
-    <param name="revisor" value="hivan, 1786898833" />
+    <param name="revisor" value="hivan, 1786899164" />
     <param name="labels" value="" />
   </paramlist>
   <Layers />

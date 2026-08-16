@@ -71,14 +71,14 @@ a real result.
 
 ### Contribute a gated case (a couple of hours, a pull request)
 
-A case in [`tests/reference/external/`](tests/reference/external/) becomes a
+A case in [`verification/`](verification/) becomes a
 permanent gate: it runs in CI on every commit and fails the build if the solver
-drifts. That directory's README is the full guide. The short version:
+drifts. Read [`verification/README.md`](verification/README.md) first, then the conventions file for your tool (for example [`verification/PSCAD/README.md`](verification/PSCAD/README.md), which records that PSCAD reports kA when the source is entered in kV, that its branch ammeter sign is opposite to ours, and that its output lags one solver step). Those are tool properties, not case properties, so you inherit them instead of rediscovering them. The short version:
 
 1. Build the case in PSCAD, set **Output method = psout**, and place an Output
    Channel on every signal you want compared. (Naming a monitoring output on a
    component creates the signal but does not record it.)
-2. `node tests/reference/scaffold.js <case-id> --workdir <your PSCAD dir> --project <name>`
+2. `node tests/reference/scaffold.js <case-id> --tool PSCAD --workdir <your PSCAD dir> --project <name>`
    reads your `.pscx` and the run output and writes the manifest, a parameter
    table and the channel list for you. You do not retype settings or parameters.
 3. Fill in the TODO markers, which are only the things a machine cannot decide:

@@ -48,6 +48,7 @@
     "smoke": "node smoke_test.js",
     "apitest": "node api/test_api.js",
     "xcheck": "node tests/reference/compare_test.js && node tests/reference/run.js",
+    "registry": "node tests/reference/registry.js",
     "prepublishOnly": "node smoke_test.js && node api/test_api.js"
   },
   "dependencies": {

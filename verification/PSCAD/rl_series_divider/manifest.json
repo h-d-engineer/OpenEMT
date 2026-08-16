@@ -34,7 +34,8 @@
       "Ph": "0.0 [deg]"
     },
     "supersededOn": "2026-08-16",
-    "unitScale": "PSCAD records currents in kA and power in MW here, because the source magnitude is entered in kV. The first promotion of this case had Vm = 480 [kV], a genuine 1000x error, and it was INVISIBLE: a 480 kV source draws 72.08 kA where a 480 V source draws 72.08 A, so every recorded NUMBER matched the 480 V closed form exactly while the model was three orders of magnitude off. Nothing in a ratio-based comparison can see that. What catches it is comparing against an absolute closed form in declared SI units, which is now what the channel scales do."
+    "unitScale": "PSCAD records currents in kA and power in MW here, because the source magnitude is entered in kV. The first promotion of this case had Vm = 480 [kV], a genuine 1000x error, and it was INVISIBLE: a 480 kV source draws 72.08 kA where a 480 V source draws 72.08 A, so every recorded NUMBER matched the 480 V closed form exactly while the model was three orders of magnitude off. Nothing in a ratio-based comparison can see that. What catches it is comparing against an absolute closed form in declared SI units, which is now what the channel scales do.",
+    "storedDigits": 12
   },
   "channels": [
     {
@@ -69,31 +70,12 @@
         "phase": 2
       },
       "scaleWhy": "Two factors. 1000 converts PSCAD's kA to OpenEMT's A (the source magnitude is entered in kV, so currents come out in kA). The sign is a direction convention: PSCAD's branch ammeter and OpenEMT's rlc branch current are defined in opposite senses relative to their terminal ordering, so the traces are 180 deg apart at identical magnitude. Neither is wrong; the mapping declares it."
-    },
-    {
-      "pscad": "P_Source1",
-      "unit": "W",
-      "scale": 1000000,
-      "openemt": null,
-      "note": "Recorded in MW (kA x kV). Terminal power delivered into the load, NOT EMF power. Left unmapped until an OpenEMT signal with the same definition is chosen."
-    },
-    {
-      "pscad": "Q_Source1",
-      "unit": "var",
-      "scale": 1000000,
-      "openemt": null,
-      "note": "Recorded in Mvar (kA x kV). Terminal reactive power. Left unmapped for the same reason as P."
     }
   ],
-  "unmappedByDesign": {
-    "Vrms_Source1": "Constant 1.0 for the whole run including during the ramp, so it is the commanded per-unit setpoint and not a measurement of anything. Not comparable.",
-    "Theta_Source1": "Constant 0.0, the source's phase parameter echoed back. Not a measurement.",
-    "I3P_Source1": "Identical to I3P_RLC1 to 15 digits (series circuit). Recorded as a redundancy check on the PSCAD side, not compared."
-  },
   "windows": [
     {
       "name": "energize",
-      "from": 0.0,
+      "from": 0,
       "to": 0.016666666666666666,
       "comment": "First cycle from a true step energization (Tc = 0). Carries the known first-step difference recorded in firstStepDifference below, which is why this gate is looser than the others. It is deliberately still gated: the difference is characterised and must not grow.",
       "gate": {
@@ -149,36 +131,53 @@
   "files": {
     "reference": "reference.csv",
     "sha256": {
-      "reference.csv": "c1b551d7fc29fe3208a0b8e5908650c899c66f8bdae5989437d2dd6adff3c589",
-      "rl_series_divider.pscx": "12c69a6f2b0571e37b75e03eb01dd5954da474dd341f586b05ece2a5f3695885"
+      "reference.csv": "88682d2d0e77cf15d0a1cac1fdaa700f746a1aa73debdcc6fecb8342e3d5b0cc",
+      "rl_series_divider.pscx": "91c13fda281b683e1f3516d150c521e0e28d5c7142df6a8e342e0a73d33c2cb7"
     },
     "samples": 2001,
     "tStart": 0,
     "tEnd": 0.1,
     "descriptionFile": "rl_series_divider.psout"
   },
-  "calibrationResult": {
-    "comment": "What this case established, which is its whole purpose.",
-    "currentDirection": "180 deg convention difference, declared as scale -1.",
-    "outputTimeBase": "PSCAD lags OpenEMT by exactly one 50 us solver step.",
-    "afterCorrection": "nrmse 2.5e-3 over 24 cycles; fundamental amplitude within 0.07%; fundamental phase within 0.003 deg.",
-    "versusClosedForm": "Both tools 0.26 deg from the analytical lag, in the same direction, which is the trapezoidal discretization they share.",
-    "residual": "The remaining 0.25% is at the level of linear interpolation onto a 250 us output grid. Re-recording at plotUs = dtUs = 50 us should remove it."
-  },
-  "firstStepDifference": {
-    "status": "RESOLVED as to cause. Neither tool is right at the first step; they bracket the exact answer. This is now an OpenEMT defect to fix, not a validation-setup question.",
-    "method": "A series R-L energized at t=0 has an exact closed form, i(t) = Ipk[sin(wt+phi-th) - sin(phi-th)exp(-t/tau)], so both tools can be scored against truth instead of against each other. That is what settles which one is wrong, and the answer is both.",
-    "atFirstStep_t50us_phaseB_A": {
-      "exact": -3.327,
-      "textbookTrapezoidal": -3.3274,
-      "OpenEMT": -1.6549,
-      "PSCAD": -5.2559
+  "scalars": {
+    "P terminal (W)": {
+      "measured": 38967.27,
+      "predicted": 38967.6,
+      "note": "Terminal power into the load, not EMF power: 3*I^2*R_load, not 3*I^2*(Rs+R) = 39745 W."
     },
-    "errors": "OpenEMT +1.672 A, PSCAD -1.929 A on phase B, and the mirror on C. Their difference, 3.601 A, is exactly the tool-to-tool gap measured earlier. Phase A: both -0.036 A, identical, because its EMF at t=0 is zero.",
-    "openemtMechanism": "OpenEMT's first-step value is reproduced to 0.01% by k*v0/d with k = dt/2L and d = 1 + dt*R/2L, the trapezoidal step using ONLY the old source sample and omitting the new one. The code agrees: the rlc element is constructed with v: 0, i: 0, so its history term is zero on the first step. But at t=0 the branch CURRENT is zero while the branch VOLTAGE is not, and the trapezoidal history term needs G*v0. Initialising the previous branch voltage to zero is therefore wrong whenever the source EMF is nonzero at t=0, and the error scales with that EMF, which is exactly the observed signature (zero on A, equal and opposite on B and C).",
-    "textbookCheck": "The correct trapezoidal first step, k(v0+v1)/d, matches the exact solution to 0.0004 A, so this is a defect and not an inherent limit of the method.",
-    "impact": "About 1.67 A on a 72 A peak, 2.3%, only on the first step, decaying with the circuit time constant and gone within 5 tau. Harmless for steady-state work; it matters for energization, inrush and any study whose answer lives in the first few milliseconds, which is most of the High row in VALIDATION.md.",
-    "nextStep": "A focused pass on src/ to initialise passive-element history from the branch voltage at t=0. It changes the first step of every case, so it belongs on its own branch with both suites re-run.",
-    "notResolvedBy": "A PSCAD snapshot or steady-state initializer would remove the energization entirely and with it the experiment, in the same way that changing Yd11 to Yy0 would have 'fixed' the 14-bus case by deleting the vector-group comparison."
-  }
+    "Q terminal (var)": {
+      "measured": 14690.75,
+      "predicted": 14690.5
+    },
+    "Peak current (A)": {
+      "measured": 72.0802,
+      "predicted": 72.0812
+    }
+  },
+  "report": {
+    "summary": "The first cross-check of OpenEMT against an independently developed EMT program, and it found a real solver defect. A three-phase 480 V line-to-line source through a series R-L branch, chosen because it has a closed form, so any disagreement localises to the port rather than the physics. Three conventions had to be declared (units, current direction, output time base); after that the tools agree to 1e-10 in steady state, and the energization transient exposed a first-step error in OpenEMT that no in-house check could see. That defect is now fixed and guarded.",
+    "sections": [
+      {
+        "heading": "The three conventions, and why each one matters",
+        "body": "**Units, a factor of 1000, and this one nearly escaped.** The source magnitude is entered in kV, so PSCAD records currents in kA and power in MW. An early version had `Vm = 480 [kV]`, a genuine thousandfold modelling error, and it was invisible: a 480 kV source draws 72.08 kA exactly where a 480 V source draws 72.08 A, so every recorded NUMBER matched the 480 V closed form while the model was three orders of magnitude wrong. No ratio comparison can see that. Agreement on ratios is not agreement.\n\n**Current direction, 180 degrees.** A branch ammeter's positive sense is defined by terminal ordering and the two tools choose opposite senses. Neither is wrong. The comparator earned its design here, reporting `peakErr` 3e-5 alongside `nrmse` 2.0: right magnitude, wrong phase, in one line. A max-pointwise-error gate would have said \"144 A discrepancy on a 72 A signal\" and pointed nowhere.\n\n**Output time base, one solver step.** PSCAD records t = 0 as the pre-solve initial condition, all phases exactly zero, while OpenEMT's first sample is post-solve. Six independent offset scans (three phases, two windows) all land on exactly -50 us."
+      },
+      {
+        "heading": "The defect it found",
+        "body": "With the conventions declared, the energization window still disagreed: phases B and C differed by 3.6 A at t = 0, about 5% of peak, decaying with the circuit's own 0.98 ms time constant. Equal and opposite in B and C, exactly zero in A, so it scaled with the EMF at t = 0.\n\nScoring both tools against the exact energization solution settled it: **neither was right, and they bracketed the truth.** At t = 50 us on phase B, exact -3.3270 A, OpenEMT -1.6549, PSCAD -5.2559. OpenEMT was applying a plain trapezoidal step to history registers holding zero, which averages the real source value with a zero and delivers half the correct first step whenever the EMF is nonzero at t = 0.\n\nFixed by treating energization as the switching event it is and running the existing CDA path at k = 0, classical EMTP practice (Marti and Lin 1989). The first step went to -3.295 A, a 52x improvement. The fix exposed a second, latent bug: `rlc.update()` ignored the backward-Euler flag when integrating capacitor voltage, so a capacitive series branch behind a breaker had been slightly wrong after every operation.\n\nNote what happened to the agreement: fixing the defect made OpenEMT agree LESS with PSCAD on phase A (7e-15 to 3.0e-4), because both tools previously made the same small error there, while improving against the exact solution (0.0363 to 0.0173 A). **Agreement with a reference is not the objective.**"
+      },
+      {
+        "heading": "What is still open",
+        "body": "PSCAD's own first-step error (-1.93 A, opposite in sign to the one we fixed) is not ours to resolve and is not being reported upstream. It is why the `energize` window is gated more loosely than the others, and why the `settled` window exists: to prove the residual is confined to the first few milliseconds rather than being a persistent error.\n\nThe tools agree to 1e-10 in steady state, which is the number that shows the port and the conventions are right."
+      },
+      {
+        "heading": "Rebuilding this case by hand",
+        "body": "A PSCAD Free licence can be revoked without notice, so the `.pscx` alone is not a recipe. See `schematic.png`, which is cropped to the circuit and shows the parameter callouts.\n\nThree-phase voltage source, `master:source3`: 0.480 kV line-to-line, 60 Hz, phase 0, positive-sequence impedance 0.1 ohm resistive, base 1 MVA. **Set the ramp time `Tc` to 0**; there is no disable toggle and the ramp-up method selector only chooses first-order lag or linear. Note `Phi1 = 80 deg` sits next to `Z1 = 0.1 ohm` and is inert in this configuration; it is what made the source impedance look wrong during calibration.\n\nSeries RLC branch, `master:var_impedance`: R = 5 ohm, L = 0.005 H, C disabled. Source neutral and branch far end both to ground. Output Channels on the branch current and the source current, P, Q, Vrms and theta, all placed on a graph so EMTDC records them.\n\nProject settings: 100 ms duration, 50 us solution step, 50 us plot step, GFortran 13.2, output method psout. **The OpenEMT case must use the same duration and plot step**: an earlier pass had the reference at 50 us while `case.json` still emitted at 250 us, and the resulting interpolation across a 0.98 ms transient cost a factor of 1e6 in apparent agreement."
+      }
+    ]
+  },
+  "blocks": [
+    "src",
+    "rlc"
+  ],
+  "headline": "Steady state agrees to 1e-10 once three conventions are declared. Found and fixed a real OpenEMT first-step defect (half-step energization) worth 2.3% of peak."
 }

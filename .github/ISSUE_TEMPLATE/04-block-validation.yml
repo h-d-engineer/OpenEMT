@@ -16,7 +16,7 @@ body:
         are worth sending.
 
         If you would rather contribute a case that becomes a permanent CI gate
-        instead of an issue, see `tests/reference/external/README.md`. A tool
+        instead of an issue, see `verification/README.md`. A tool
         scaffolds most of it from your PSCAD project so you do not retype
         settings or parameters.
 

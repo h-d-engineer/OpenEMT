@@ -27,7 +27,7 @@ const fs = require('fs');
 const path = require('path');
 const { readRun } = require('./promote.js');
 
-const ROOT = path.join(__dirname, 'external');
+const ROOT = path.join(__dirname, '..', '..', 'verification');
 
 function arg(name, dflt) {
   const i = process.argv.indexOf('--' + name);
