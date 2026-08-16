@@ -56,15 +56,51 @@ informs anything in `src/`.
 
 ## Workflow
 
+Most of a case is dictation, not judgement, so a tool does it. Building the first
+one by hand showed where the cost really is: retyping solver settings, the
+compiler, every component parameter and every channel name out of dialogs and
+into a manifest. That is slow, dull, and every line can be wrong in a way the
+numbers will not reveal. The first case had exactly that failure, a source
+documented in volts while the model was in kV, which made the recorded numbers
+agree perfectly with a closed form for a circuit a thousand times smaller.
+
 1. Build the case in PSCAD from primitives. Set **Output method = psout**.
 2. Place an **Output Channel** per signal you intend to compare and put it on a
    graph. Naming a monitoring output on a component creates the signal but does
    not record it, and a run with no output channels still compiles, links, runs
    and writes a description file with an empty channel list. `pscad_out.js`
    detects that case and says so.
-3. Run it. Write `manifest.json` and `case.json`.
-4. `node tests/reference/promote.js <case-id>`
-5. `node tests/reference/run.js`
+3. Run it.
+4. Scaffold the case folder from the run:
+
+   ```bash
+   node tests/reference/scaffold.js <case-id> --workdir C:/dev/PSCAD_Verification/Tests --project <pscad-project>
+   ```
+
+   This reads the `.pscx` (plain XML: every component, every parameter, the
+   project settings) and the run output (every channel with its width) and writes
+   `manifest.json`, a `README.md` with an auto-extracted parameter table, and a
+   copy of the `.pscx`. Duration, solution step, plot step, channel list and the
+   one-step time offset are all filled in. It also detects the units trap: if any
+   source magnitude is entered in kV it says so and pre-fills current channels
+   with scale 1000 and power with 1e6.
+
+   What it leaves as TODO is exactly what a machine cannot decide: which OpenEMT
+   signal each channel corresponds to, which windows to compare, what tolerance
+   to hold them to, and the closed form. Those are the case.
+
+5. Write `case.json`, fill the TODO markers, add a schematic screenshot.
+6. `node tests/reference/promote.js <case-id>`
+7. `node tests/reference/run.js`
+
+## Always keep a closed form in the loop
+
+Two tools agreeing tells you only that they agree. On the first case both were
+wrong at the first step, in opposite directions, and it took the exact
+energization solution to show it: OpenEMT -1.65 A and PSCAD -5.26 A against an
+exact -3.33 A. Fixing the OpenEMT side then made it agree LESS with PSCAD on one
+phase while agreeing more with the truth. Where a closed form exists, score
+against it.
 
 ## Reading the run: psout, with .out as the fallback
 

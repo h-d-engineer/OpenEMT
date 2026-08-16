@@ -660,7 +660,17 @@ function makeElements(topo, dt, p, nph) {
         update(vb, t, phi, be) {
           const Ih = this.ihf(be);
           const iNew = vb * this.G + Ih;
-          if (hasC) this.vC += Cterm * (iNew + this.i);
+          // The capacitor state must integrate with the SAME rule the step used.
+          // Trapezoidal over Δt: ΔvC = Δt/(2C)·(i_new + i_old) = Cterm·(i+i).
+          // Backward Euler over Δt/2 (the CDA half-step, which shares this LU
+          // because C/(Δt/2) == 2C/Δt): ΔvC = (Δt/2)/C·i_new = Cterm·i_new.
+          // This ignored `be` until 2026-08-16 (DECISIONS.md). It was latent
+          // while CDA only ran at switch events and no test put a capacitive
+          // series branch through one; energizing with CDA surfaced it as a
+          // 0.31% disagreement between `rlc` as a pure C and the `cap` block,
+          // which are the same physics and must agree to the cross-ref
+          // tolerance.
+          if (hasC) this.vC += be ? Cterm * iNew : Cterm * (iNew + this.i);
           this.i = iNew;
           this.v = vb;
           this.cur = this.i;

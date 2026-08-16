@@ -4185,3 +4185,51 @@ possible circuit, it surfaced a real first-step error that no analytical
 steady-state check could see, because every in-house check either targets a fixed
 point or compares the solver against a reference derived the same way. That is
 the argument for the reference-tool class, now with evidence.
+
+## 2026-08-16 (fourth entry): fixing the first-step defect, and the latent bug under it
+
+The defect the cross-check found is fixed in `src/`. Two changes, the second of
+which was not visible until the first landed.
+
+**Energization is a switching event.** A cold start applies full source EMF to
+history registers holding zero, which is the same discontinuity as closing a
+breaker. A plain trapezoidal step there averages the real source value at t with
+a zero, so it delivers about half the correct first step whenever the EMF is
+nonzero at t = 0. The fix is one condition: trigger the existing CDA path at
+k = 0. Two backward-Euler half-steps take the first step from 1.65 A to 3.295 A
+against an exact 3.327 A, a 52x improvement, using machinery already present.
+Applying CDA at energization is classical EMTP practice (Marti and Lin 1989),
+so nothing new is being invented and the IP screening baseline is unaffected.
+
+**But only on a cold start, and getting that wrong cost eleven fixtures.** The
+first attempt triggered CDA at k = 0 unconditionally, which broke every
+passive-history test: a power-flow-seeded run begins already energized, so t = 0
+is a continuation and not a discontinuity, and replacing an exact start with two
+backward-Euler half-steps took the seeded fixtures from under 0.05% first-cycle
+deviation to about 1.5%. That is most of what SPEC section 5 item 32 exists to
+remove. The condition is now `k === 0 && nSeeded === 0`.
+
+**A latent capacitor bug the fix exposed.** With CDA running at energization,
+`rlc` configured as a pure capacitor stopped agreeing with the `cap` block, 0.31%
+apart where they are the same physics. Cause: `rlc.update()` receives the `be`
+flag and uses it for the history term but ignored it when integrating `vC`, so a
+backward-Euler half-step advanced the capacitor state with the trapezoidal rule
+(Cterm*(i_new + i_old) instead of Cterm*i_new). This was always wrong; it was
+latent because CDA previously ran only at switch events and no test put a
+capacitive series branch through one. A capacitive `rlc` behind a breaker has
+been slightly wrong after every operation. Now 0.000%.
+
+**The new guard is reference-free and pins a trajectory.** `smoke_test.js` gains
+an energization check against the closed-form series R-L solution, asserting on
+phase B because the error scales with the EMF at t = 0 and a phase starting at
+its own voltage zero shows nothing. Break-tested: reverting the fix gives 1.6721
+A error and a hard FAIL. This is the first check in the suite that pins a
+TRAJECTORY rather than a fixed point, which is exactly the blind spot that let
+the defect live.
+
+**What this says about agreeing with a reference tool.** Fixing the defect made
+OpenEMT agree LESS with PSCAD on phase A, from 7e-15 to 3.0e-4, because both
+tools previously made the same small error there. Against the exact solution
+phase A improved, from 0.0363 A to 0.0173 A. Agreement with a reference is not
+the objective and can move the wrong way when the reference is also wrong; that
+is the argument for keeping a closed form in the loop wherever one exists.
