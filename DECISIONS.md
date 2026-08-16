@@ -4233,3 +4233,53 @@ tools previously made the same small error there. Against the exact solution
 phase A improved, from 0.0363 A to 0.0173 A. Agreement with a reference is not
 the objective and can move the wrong way when the reference is also wrong; that
 is the argument for keeping a closed form in the loop wherever one exists.
+
+## 2026-08-16 (fifth entry): how verification cases are organised
+
+Restructured after the first case showed where the costs actually are.
+
+**verification/ at the repo root, not tests/reference/external/.** It is
+evidence, not a unit test. Burying it three levels into a test tree is why the
+first case ended up documented where only a maintainer would look. The machinery
+(reader, comparator, promote, registry, gate) stays in `tests/reference/`.
+
+**A tool tier, verification/<TOOL>/<case-id>/.** Not tidiness: the CONVENTIONS
+are properties of the tool, not the case. PSCAD records kA when the source is
+entered in kV, its branch ammeter sign is opposite to ours, its output lags one
+solver step, its sources ramp by default, and `Phi1` sits inert next to `Z1`.
+Case one discovered every one of those and wrote them into its own README, where
+case two would not have found them. `verification/PSCAD/README.md` now holds them
+as tool knowledge, which is the single highest-value document in the exercise.
+
+**The case README is generated from the manifest.** The manifest already carried
+the findings as structured prose, so a hand-written README was a second copy of
+the same claims, and its sections went stale twice in one day as the run was
+refined. Same principle as VALIDATION.md feeding the in-app badge.
+
+**The registry is generated too, and guarded.** `registry.js` rewrites the
+cross-check table in VALIDATION.md from the manifests; `build.py` parses that
+table into the app. The chain is manifest -> table -> build -> badge, one
+direction, no hand-maintained link, with a break-tested smoke check that fails on
+drift. Every hand-maintained accuracy claim in this project has gone stale at
+least once, most recently the app telling users for a day that no block had been
+cross-checked while two had.
+
+**Size: 658 KB to 203 KB per case, and the intuition was wrong.** The dominant
+file was not the trace, it was a full-window schematic screenshot at 341 KB, and
+it is also the one file git cannot compress further. Recaptured cropped and
+24-bit it is 6 KB. Then: only channels with an OpenEMT mapping become time series
+(a channel read once as a steady-state number goes in the manifest under
+`scalars`, not as 2001 samples), and `storedDigits` is declared, defaulting to
+12.
+
+On that last point, 8 digits was considered and rejected. Stored digits are not
+an accuracy claim about a concept-level tool; they are measurement RESOLUTION for
+the comparison. Rounding to 8 puts a quantization floor of nrmse 5.4e-9 under a
+case whose steady window demonstrates 1.5e-10, so the number that proves the port
+is correct would become rounding noise, and the saving is 6 KB packed. 12 digits
+gives a 5.4e-13 floor and keeps every measurement with margin.
+
+**What a contributor must submit is finally written down**, in
+`verification/README.md`. It was never specified before, which is why the first
+case had to invent it. The load-bearing item is a closed form, or an explicit
+statement that none exists.
