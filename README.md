@@ -47,17 +47,17 @@ starts draining. Everything on screen came from one **Load** and one **Run**.*
 ## Quick start
 
 **Humans.** Try it right now at
-**[h-d-engineer.github.io/OpenEMT](https://h-d-engineer.github.io/OpenEMT/)**,
+**[openemt.pro](https://openemt.pro/)**,
 or download `index.html` and double-click it: no install, no server, works
 offline, and it is the same file either way. Every example is built into that
 one file, so pick one from the **Examples** menu with nothing to download, or
 open a link straight to a solved case:
 
-**[IEEE 39-bus](https://h-d-engineer.github.io/OpenEMT/?example=ieee39bus&pf=1&run=1)**
+**[IEEE 39-bus](https://openemt.pro/?example=ieee39bus&pf=1&run=1)**
 &middot;
-**[IEEE 9-bus](https://h-d-engineer.github.io/OpenEMT/?example=ieee9bus&pf=1&run=1)**
+**[IEEE 9-bus](https://openemt.pro/?example=ieee9bus&pf=1&run=1)**
 &middot;
-**[UPS on a utility trip](https://h-d-engineer.github.io/OpenEMT/?example=central_ups&pf=1&run=1)**
+**[UPS on a utility trip](https://openemt.pro/?example=central_ups&pf=1&run=1)**
 &middot;
 [the rest](examples/README.md)
 

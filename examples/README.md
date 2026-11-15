@@ -6,12 +6,12 @@ link straight to it:
 
 | Open in the app | |
 | --- | --- |
-| [central_ups](https://h-d-engineer.github.io/OpenEMT/?example=central_ups&pf=1&run=1) | [central_ups_sag](https://h-d-engineer.github.io/OpenEMT/?example=central_ups_sag&pf=1&run=1) |
-| [iec60909_hv_network](https://h-d-engineer.github.io/OpenEMT/?example=iec60909_hv_network&pf=1&run=1) | [ieee39bus](https://h-d-engineer.github.io/OpenEMT/?example=ieee39bus&pf=1&run=1) |
-| [ieee9bus](https://h-d-engineer.github.io/OpenEMT/?example=ieee9bus&pf=1&run=1) | [ieee_harmonics_14bus](https://h-d-engineer.github.io/OpenEMT/?example=ieee_harmonics_14bus&pf=1&run=1) |
-| [radial_feeder](https://h-d-engineer.github.io/OpenEMT/?example=radial_feeder&pf=1&run=1) | [showcase](https://h-d-engineer.github.io/OpenEMT/?example=showcase&pf=1&run=1) |
-| [single_phase_gfm_lateral](https://h-d-engineer.github.io/OpenEMT/?example=single_phase_gfm_lateral&pf=1&run=1) | [single_phase_lateral](https://h-d-engineer.github.io/OpenEMT/?example=single_phase_lateral&pf=1&run=1) |
-| [syncgen_droop](https://h-d-engineer.github.io/OpenEMT/?example=syncgen_droop&pf=1&run=1) | |
+| [central_ups](https://openemt.pro/?example=central_ups&pf=1&run=1) | [central_ups_sag](https://openemt.pro/?example=central_ups_sag&pf=1&run=1) |
+| [iec60909_hv_network](https://openemt.pro/?example=iec60909_hv_network&pf=1&run=1) | [ieee39bus](https://openemt.pro/?example=ieee39bus&pf=1&run=1) |
+| [ieee9bus](https://openemt.pro/?example=ieee9bus&pf=1&run=1) | [ieee_harmonics_14bus](https://openemt.pro/?example=ieee_harmonics_14bus&pf=1&run=1) |
+| [radial_feeder](https://openemt.pro/?example=radial_feeder&pf=1&run=1) | [showcase](https://openemt.pro/?example=showcase&pf=1&run=1) |
+| [single_phase_gfm_lateral](https://openemt.pro/?example=single_phase_gfm_lateral&pf=1&run=1) | [single_phase_lateral](https://openemt.pro/?example=single_phase_lateral&pf=1&run=1) |
+| [syncgen_droop](https://openemt.pro/?example=syncgen_droop&pf=1&run=1) | |
 
 The URL takes `?example=<name>`, plus optional `&pf=1` to solve the power flow
 first and `&run=1` to start the simulation on arrival. Drop both to land on the

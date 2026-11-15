@@ -4,7 +4,7 @@
   "description": "OpenEMT: an agent-native electromagnetic transient (EMT) and power-flow simulator for AC, DC and hybrid power systems. One deterministic solver core behind three coequal frontends: a browser canvas, a CLI, and an MCP server.",
   "license": "AGPL-3.0-only",
   "author": "Hiva Nasiri <hiva@openemt.pro>",
-  "homepage": "https://h-d-engineer.github.io/OpenEMT/",
+  "homepage": "https://openemt.pro/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/h-d-engineer/OpenEMT.git"
