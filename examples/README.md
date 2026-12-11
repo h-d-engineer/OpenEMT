@@ -24,8 +24,9 @@ Every entry below lists which phase mode to run it in. `central_ups.json`,
 measure 3-phase p/q and the solver refuses to run them in 1-ph. The other
 "3-ph" entries solve fine in 1-ph too, but were designed/verified in 3-ph (a
 few rely on per-phase breaker/fault behavior or 3-phase power measurement
-that isn't meaningful in 1-ph). See the main [README](../README.md) for what
-each block does; this file is just a one-line-per-example index.
+that isn't meaningful in 1-ph). See the [wiki](../docs/wiki/examples.md) for a
+page per example with screenshots, and the [block library](../docs/wiki/blocks.md)
+for what each block does; this file is just a one-line-per-example index.
 
 **Run settings travel with the file.** Every example carries its own duration,
 time step, phase mode, and "Init from PF" setting, so loading one and pressing

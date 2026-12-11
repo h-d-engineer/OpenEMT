@@ -44,6 +44,10 @@ while the UPS output (purple) keeps swinging, the DC link hands off from the
 rectifier's 380 V to the battery's 360 V, and the battery's state of charge
 starts draining. Everything on screen came from one **Load** and one **Run**.*
 
+**Documentation.** The [user wiki](docs/wiki/README.md) explains every block
+(parameters, terminals, limitations, verification tier), the interface, the CLI
+and MCP server, and every shipped example, with screenshots.
+
 ## Quick start
 
 **Humans.** Try it right now at
@@ -104,7 +108,9 @@ Only the API layer has dependencies; the browser build has none.
 
 ## Using the canvas
 
-The rest of this section is the user manual for the browser frontend.
+The rest of this section is the user manual for the browser frontend. The
+[interface guide](docs/wiki/interface.md) in the wiki covers the same ground with
+screenshots, and the [block library](docs/wiki/blocks.md) documents every block.
 
 The solver runs in a Web Worker (built from an inline Blob, so it's still one file) and
 streams plot data back as it computes — long `Duration (ms)` runs animate
@@ -341,7 +347,8 @@ local model (Claude Code + qwen or similar):
 
 **[`examples/README.md`](examples/README.md) is the index**: one table row per
 shipped example, with the run mode, what it demonstrates, and where its data
-came from. Eleven curated cases ship in [`examples/`](examples/):
+came from. Eleven curated cases ship in [`examples/`](examples/), each with its own
+[wiki page](docs/wiki/examples.md):
 
 | | |
 |---|---|
