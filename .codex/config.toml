@@ -1,0 +1,3 @@
+[mcp_servers.openemt]
+command = "node"
+args = ["api/mcp-server.js"]

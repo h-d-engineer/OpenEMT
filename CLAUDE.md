@@ -126,3 +126,6 @@ implement, then record the why in DECISIONS.md and mark the roadmap item done.
   one-time approval prompt on first use; after approval and a client restart
   the `mcp__openemt__*` tools appear. Tool schemas are generated from `DEFS`,
   so do not hand-duplicate block param lists in the server.
+- `.codex/config.toml` registers the same server for OpenAI Codex
+  (`[mcp_servers.openemt]`). Keep it in step with `.mcp.json` when the server
+  entry point or arguments change: one solver, every agent client.
