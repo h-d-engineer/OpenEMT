@@ -7,6 +7,54 @@
 const S = { blocks: [], wires: [], sel: [], wireFrom: null, nextId: 1 };
 const COLORS = ['#2a78d6', '#d99114', '#7a6fdd', '#1baf7a', '#d85a30', '#d4537e'];
 const cnv = document.getElementById('cnv');
+// ---- skins (DECISIONS.md 2026-12-11). A skin is DATA: the chrome is restyled
+// by a CSS token block keyed on html[data-skin=<name>] in shell.html, and this
+// object carries what the canvas and the plots draw that CSS cannot reach. The
+// rendering code reads SKIN.* and never branches on a skin's name, so a new
+// skin is a new entry here plus a token block, not a fork of render().
+//
+// Every key of the default entry is the exact value the code hardcoded before
+// skins existed, so the default look is unchanged pixel for pixel. null means
+// "use the CSS token" (ink: --bds, the colour wires and uncategorised symbols
+// have always used).
+//
+// "Classic EMT" is the look engineers know from traditional desktop EMT
+// programs: white sheet, fine grid, thin black line art, junction dots, plain
+// scope traces. It is drawn from generic schematic conventions; it copies no
+// product's artwork, name or assets (TRADEMARK.md).
+const SKINS = {
+  openemt: {
+    label: 'OpenEMT',
+    ink: null,           // wires and uncategorised symbols: null = --bds
+    catColors: { src: COLORS[1], load: COLORS[5], pas: COLORS[2], pe: COLORS[3], prot: COLORS[4], meas: null },
+    symW: 1.5, symSelW: 2,       // symbol outline, normal / selected
+    wireW: 1.6, wireSelW: 3.2,
+    termR: 5.5, termHotR: 7, termW: 1.2, termHotW: 2.2,
+    junctions: false,    // filled dot where two or more wires share a terminal
+    grid: null,          // { minor, major, every, color, majorColor, w }
+    pfOk: '#2a9d5a', pfBad: '#d64545', flowQ: '#f2c94c',
+    plot: { colors: COLORS, lineW: 1.3, gridLight: 'rgba(0,0,0,.09)', gridDark: 'rgba(255,255,255,.12)',
+      text: '#898781', font: 'sans-serif', frame: null, light: false }
+  },
+  classic: {
+    label: 'Classic EMT',
+    ink: '#000000',
+    catColors: {},       // monochrome schematic: every symbol in ink
+    symW: 1.1, symSelW: 1.8,
+    wireW: 1.1, wireSelW: 2.6,
+    termR: 2.6, termHotR: 5.5, termW: 1, termHotW: 1.8,
+    junctions: true,
+    grid: { minor: 10, every: 5, color: '#e6e6e6', majorColor: '#cfcfcf', w: 0.5 },
+    pfOk: '#00703c', pfBad: '#c00000', flowQ: '#c08000',
+    // Conventional scope trace order on a white ground: blue, red, green,
+    // magenta, dark orange, teal. Dark enough to read as 1.3px lines on white.
+    plot: { colors: ['#0000e0', '#d00000', '#008000', '#c000c0', '#d07000', '#008b8b'], lineW: 1.3,
+      gridLight: 'rgba(0,0,0,.13)', gridDark: 'rgba(0,0,0,.13)', text: '#333333',
+      font: 'Tahoma,"Segoe UI",Arial,sans-serif', frame: '#808080', light: true }
+  }
+};
+const SKIN_DEFAULT = 'openemt';
+let SKIN = SKINS[SKIN_DEFAULT], skinName = SKIN_DEFAULT;
 const css = n => getComputedStyle(document.querySelector('.emt')).getPropertyValue(n).trim();
 
 // ---- undo/redo: whole-state snapshots (blocks+wires+plots), same shape as
@@ -166,9 +214,9 @@ function paletteThumb(type) {
   const b = { id: -1, type, x: 0, y: 0, rot: 0, params: defaultParams(type) };
   const dims = getDims(b); // bus width tracks its default len param
   const v = (n) => 'var(' + n + ')';
-  // Category color, same as the canvas draws it (BLOCK_CAT/CAT_COLORS below):
+  // Category color, same as the canvas draws it (BLOCK_CAT/SKIN.catColors below):
   // the thumbnail is a preview, so it must carry the color too.
-  const body = blockSymbol(b, dims, blockColor(type, v('--bds')), 1.5, v('--sfc'), v('--tx'), v('--tx3'));
+  const body = blockSymbol(b, dims, blockColor(type, SKIN.ink || v('--bds')), SKIN.symW, v('--sfc'), v('--tx'), v('--tx3'));
   return '<svg class="palthumb" viewBox="0 0 ' + dims.w + ' ' + dims.h + '">' + body + '</svg>';
 }
 // ---- palette categories. The Library drawer is the ONE place blocks are
@@ -195,12 +243,16 @@ const PAL_CAT_LABELS = { src: 'Sources', load: 'Loads', pas: 'Passive', pe: 'Pow
 function buildLibrary() {
   const el = document.getElementById('library');
   if (!el) return;
+  // Rebuilt on a skin change (the thumbnails carry the skin's ink and stroke).
+  // Keep which groups the user collapsed, and bind the drag handlers once:
+  // they live on the drawer element, which survives the rebuild.
+  const closed = new Set([...el.querySelectorAll('details.libgroup:not([open])')].map(d => d.dataset.cat));
   el.innerHTML = Object.entries(PAL_CATS).map(([cat, list]) =>
-    '<details class="libgroup" open><summary>' + PAL_CAT_LABELS[cat] + '</summary><div class="libitems">'
+    '<details class="libgroup" data-cat="' + cat + '"' + (closed.has(cat) ? '' : ' open') + '><summary>' + PAL_CAT_LABELS[cat] + '</summary><div class="libitems">'
     + list.map(([type, label]) =>
       '<button class="palitem" data-type="' + type + '">' + paletteThumb(type) + '<span>' + label + '</span></button>').join('')
     + '</div></details>').join('');
-  attachPalItemDrag(el);
+  if (!el._palBound) { attachPalItemDrag(el); el._palBound = true; }
 }
 // Inverse lookup (type -> category) plus a color per category. The whole SYMBOL
 // is drawn in its category's color (render(), and the Library thumbnails), so a
@@ -214,8 +266,9 @@ function buildLibrary() {
 // as "things that do something".
 const BLOCK_CAT = {};
 Object.entries(PAL_CATS).forEach(([cat, list]) => list.forEach(([type]) => { BLOCK_CAT[type] = cat; }));
-const CAT_COLORS = { src: COLORS[1], load: COLORS[5], pas: COLORS[2], pe: COLORS[3], prot: COLORS[4], meas: null };
-function blockColor(type, fallback) { return CAT_COLORS[BLOCK_CAT[type]] || fallback; }
+// The colours themselves are skin data (SKIN.catColors): a monochrome skin
+// passes {} and every symbol falls back to the ink.
+function blockColor(type, fallback) { return SKIN.catColors[BLOCK_CAT[type]] || fallback; }
 // Palette drag-and-drop: press a thumbnail and drag it onto the canvas to drop
 // the block at the cursor. A press that releases without moving is a plain
 // click and places a block at the default spot, as before. The press starts on
@@ -326,6 +379,43 @@ document.addEventListener('keydown', e => {
 // Orthogonal wire routing: out horizontally, across at the midpoint, in
 // horizontally. Shared by the real wires and the drag preview so the preview is
 // literally the wire that will be created, not an approximation of it.
+// Skin sheet grid, drawn under everything in world units so it pans and zooms
+// with the circuit. pointer-events none: an empty-canvas press must still reach
+// the <svg> itself (pan / rubber band test the target). Skins without a grid
+// draw nothing, which is the default look.
+function skinGrid() {
+  const g = SKIN.grid;
+  if (!g) return '';
+  const M = g.minor * g.every;
+  const x0 = Math.floor(view.x / M) * M - M, y0 = Math.floor(view.y / M) * M - M;
+  const w = Math.ceil(view.w / M) * M + 3 * M, hh = Math.ceil(view.h / M) * M + 3 * M;
+  return '<defs><pattern id="skgrid" x="0" y="0" width="' + M + '" height="' + M + '" patternUnits="userSpaceOnUse">'
+    + '<path d="' + Array.from({ length: g.every - 1 }, (_, i) => {
+      const k = (i + 1) * g.minor;
+      return 'M' + k + ' 0V' + M + 'M0 ' + k + 'H' + M;
+    }).join('') + '" stroke="' + g.color + '" stroke-width="' + g.w + '" fill="none"/>'
+    + '<path d="M0 0V' + M + 'M0 0H' + M + '" stroke="' + g.majorColor + '" stroke-width="' + g.w + '" fill="none"/>'
+    + '</pattern></defs><rect x="' + x0 + '" y="' + y0 + '" width="' + w + '" height="' + hh
+    + '" fill="url(#skgrid)" pointer-events="none"/>';
+}
+// Junction dots (schematic convention: a filled dot marks a real connection).
+// A terminal is a junction when two or more wires land on it, or when a wire
+// lands on a bus bar, whose taps are all one electrical node.
+function junctionDots(ink) {
+  const cnt = new Map();
+  const bump = e => { const k = e[0] + ',' + e[1]; cnt.set(k, (cnt.get(k) || 0) + 1); };
+  S.wires.forEach(w => { bump(w.a); bump(w.b); });
+  const byId = new Map(S.blocks.map(b => [b.id, b]));
+  let h = '';
+  cnt.forEach((n, k) => {
+    const [id, ti] = k.split(',').map(Number);
+    const b = byId.get(id);
+    if (!b || (n < 2 && b.type !== 'bus')) return;
+    const p = termPos(b, ti);
+    h += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (b.type === 'bus' ? 3.6 : 3) + '" fill="' + ink + '" pointer-events="none"/>';
+  });
+  return h;
+}
 function wirePath(p1, p2) {
   const mx = (p1[0] + p2[0]) / 2;
   return 'M' + p1[0] + ' ' + p1[1] + ' L' + mx + ' ' + p1[1] + ' L' + mx + ' ' + p2[1] +
@@ -336,9 +426,10 @@ let wirePointer = null; // world position of the pointer while wiring
 function render() {
   cnv.setAttribute('viewBox', view.x + ' ' + view.y + ' ' + view.w + ' ' + view.h);
   const sfc = css('--sfc'), bds = css('--bds'), tx = css('--tx'), tx3 = css('--tx3'), acc = css('--acc');
+  const ink = SKIN.ink || bds; // wires and uncategorised symbols
   const flowEl = document.getElementById('flowtoggle');
   const flowOn = !flowEl || flowEl.checked; // missing element (old cached page) defaults to on
-  let h = '';
+  let h = skinGrid();
   const findSet = findHits.length ? new Set(findHits) : null;
   // Blocks at the ends of the selected wire, highlighted with it (see selWire).
   const wireEndHi = new Set();
@@ -352,8 +443,8 @@ function render() {
     // declared here rather than being folded away with the path string.
     const mx = (p1[0] + p2[0]) / 2;
     const wsel = i === selWire;
-    h += '<path d="' + wirePath(p1, p2) + '" fill="none" stroke="' + (wsel ? acc : bds) +
-      '" stroke-width="' + (wsel ? 3.2 : 1.6) + '" data-wire="' + i + '" style="cursor:pointer"/>';
+    h += '<path d="' + wirePath(p1, p2) + '" fill="none" stroke="' + (wsel ? acc : ink) +
+      '" stroke-width="' + (wsel ? SKIN.wireSelW : SKIN.wireW) + '" data-wire="' + i + '" style="cursor:pointer"/>';
     if (wsel) { // end markers: which two terminals this wire actually ties together
       h += '<circle cx="' + p1[0] + '" cy="' + p1[1] + '" r="4" fill="' + acc + '"/>'
         + '<circle cx="' + p2[0] + '" cy="' + p2[1] + '" r="4" fill="' + acc + '"/>';
@@ -380,7 +471,7 @@ function render() {
         + '</g>';
     };
     marker(wireFlow, acc, '-4,-3 4,0 -4,0');       // P: upper half-arrowhead
-    marker(wireFlowQ, FLOW_Q_COLOR, '-4,0 4,0 -4,3'); // Q: lower half-arrowhead
+    marker(wireFlowQ, SKIN.flowQ, '-4,0 4,0 -4,3'); // Q: lower half-arrowhead
   });
   S.blocks.forEach(b => {
     const d = getDims(b);
@@ -388,8 +479,8 @@ function render() {
     // Category color for the whole symbol; selection still overrides it (plus
     // the dashed box below), and an endpoint of the selected wire is tinted so
     // clicking a wire shows what it connects.
-    const selc = sel ? acc : (wireEndHi.has(b.id) ? acc : blockColor(b.type, bds));
-    const selw = sel || wireEndHi.has(b.id) ? 2 : 1.5;
+    const selc = sel ? acc : (wireEndHi.has(b.id) ? acc : blockColor(b.type, ink));
+    const selw = sel || wireEndHi.has(b.id) ? SKIN.symSelW : SKIN.symW;
     const rot = b.rot || 0;
     const [cx, cy] = blockCenter(b);
     h += '<g data-blk="' + b.id + '" style="cursor:grab"' +
@@ -420,14 +511,15 @@ function render() {
       // highlight follows nearestTerminal(), so it also shows WHICH terminal a
       // click would take when several are close together.
       const hov = hoverTerm && hoverTerm[0] === b.id && hoverTerm[1] === ti;
-      const r = hot || hov ? 7 : 5.5;
+      const r = hot || hov ? SKIN.termHotR : SKIN.termR;
       h += '<circle cx="' + (b.x + t[0]) + '" cy="' + (b.y + t[1]) + '" r="' + r + '" fill="' + (hot ? acc : sfc) +
-        '" stroke="' + (hot || hov ? acc : bds) + '" stroke-width="' + (hot || hov ? 2.2 : 1.2) +
+        '" stroke="' + (hot || hov ? acc : ink) + '" stroke-width="' + (hot || hov ? SKIN.termHotW : SKIN.termW) +
         '" data-term="' + b.id + ',' + ti + '" style="cursor:crosshair"/>';
     });
     h += '</g>';
     if (b.type !== 'gnd' && b.type !== 'probe' && b.type !== 'bus') h += blockLabel(b, d, tx, tx3);
   });
+  if (SKIN.junctions) h += junctionDots(ink);
   // Empty state. Clearing the canvas used to leave a blank rectangle with no
   // prompt of any kind, at the exact moment a user has decided to build
   // something of their own. A blank panel in an app reads as a fault, not as an
@@ -474,7 +566,7 @@ function render() {
     const gb = { id: -1, type: t, x: drag.world.x, y: drag.world.y, rot: 0, params: defaultParams(t) };
     const gd = getDims(gb);
     gb.x = drag.world.x - gd.w / 2; gb.y = drag.world.y - gd.h / 2; // center on cursor
-    h += '<g opacity="0.55" pointer-events="none">' + blockSymbol(gb, gd, bds, 1.5, sfc, tx, tx3) + '</g>';
+    h += '<g opacity="0.55" pointer-events="none">' + blockSymbol(gb, gd, ink, SKIN.symW, sfc, tx, tx3) + '</g>';
   }
   // Power-flow annotation overlay: solved |V| (pu) and angle above each bus,
   // green inside the bus's own Vhi/Vlo band (NVHI/NVLO from import, default
@@ -485,7 +577,7 @@ function render() {
       if (b.type !== 'bus') return;
       const r = bm.get(b.id); if (!r) return;
       const [bx, by] = blockCenter(b);
-      const col = (r.Vpu < r.Vlo || r.Vpu > r.Vhi) ? '#d64545' : '#2a9d5a';
+      const col = (r.Vpu < r.Vlo || r.Vpu > r.Vhi) ? SKIN.pfBad : SKIN.pfOk;
       h += '<text x="' + bx + '" y="' + (by - 11) + '" text-anchor="middle" font-size="11" font-weight="600" fill="' + col +
         '">' + r.Vpu.toFixed(3) + ' pu ∠' + r.ang.toFixed(0) + '°</text>';
     });
@@ -4205,6 +4297,44 @@ function syncVconvUI() {
   const el = document.getElementById('vconv');
   if (el) el.value = (S.vconv === 'll') ? 'll' : 'ph';
 }
+// ---- skin switching. Live, with no reload and no touch of S or the run
+// results: only presentation is redrawn. The default skin REMOVES the
+// data-skin attribute rather than setting it, so no skin selector in the CSS
+// can match and the page is exactly the pre-skin stylesheet.
+// persist=false is the ?skin= deep link: it applies for this visit without
+// overwriting the visitor's saved choice, the same way ?example= opens a case
+// without making it the landing page.
+function applySkin(name, persist) {
+  if (!Object.prototype.hasOwnProperty.call(SKINS, name)) name = SKIN_DEFAULT;
+  skinName = name; SKIN = SKINS[name];
+  const root = document.documentElement;
+  if (name === SKIN_DEFAULT) root.removeAttribute('data-skin'); else root.setAttribute('data-skin', name);
+  if (persist) { try { localStorage.setItem('emt_skin', name); } catch (e) { /* private mode: session only */ } }
+  syncSkinUI();
+  buildLibrary();       // thumbnails carry the skin's ink and stroke
+  render();             // canvas re-reads the CSS tokens and SKIN
+  if (typeof drawAllPlots === 'function' && S.plots) drawAllPlots(); // series colours come from SKIN.plot
+}
+function syncSkinUI() {
+  const el = document.getElementById('skinsel');
+  if (!el) return;
+  if (!el.options.length) el.innerHTML = Object.keys(SKINS).map(k => '<option value="' + k + '">' + escAttr(SKINS[k].label) + '</option>').join('');
+  el.value = skinName;
+}
+// Initial skin: ?skin= wins for this visit, else the saved choice, else default.
+// Returns the unknown name when the link asked for a skin that does not exist,
+// so the caller can say so once the notice band is up.
+function initialSkin() {
+  let want = null;
+  try { want = new URLSearchParams(location.search).get('skin'); } catch (e) { want = null; }
+  if (want) {
+    if (Object.prototype.hasOwnProperty.call(SKINS, want)) { applySkin(want, false); return null; }
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('emt_skin'); } catch (e) { saved = null; }
+  applySkin(saved && Object.prototype.hasOwnProperty.call(SKINS, saved) ? saved : SKIN_DEFAULT, false);
+  return want;
+}
 // "Wide" toggles a fluid class on .emt so the app fills the available screen
 // width instead of capping at the default max-width. Useful on wide monitors
 // with the 3-pane layout (params | canvas | science). Persisted in
@@ -4756,7 +4886,7 @@ const groupColor = {}; let colorCursor = 0;
 // current and its derived power don't render in the same colour/dash and
 // become indistinguishable if plotted together; all phases of the SAME
 // quantity still share one colour, distinguished by dash (solid/dash/dot).
-function colorForGroup(gk) { if (groupColor[gk] === undefined) groupColor[gk] = colorCursor++; return COLORS[groupColor[gk] % COLORS.length]; }
+function colorForGroup(gk) { if (groupColor[gk] === undefined) groupColor[gk] = colorCursor++; const pc = SKIN.plot.colors; return pc[groupColor[gk] % pc.length]; }
 
 // ---- derived signals: RMS (one fundamental cycle, sliding window) and
 // active/reactive power (SPEC §3). P = movAvg(v·i) over one cycle — exact
@@ -4833,7 +4963,8 @@ const FLOW_REVERSED = { src: 1, gfm: 1, syncgen: 1, wt4: 1, hvdc: 1, gfl: 1 }; /
 const FLOW_FLOOR_W = 1;    // W — AC branches, active power: below this, treat as no meaningful flow
 const FLOW_FLOOR_VAR = 1;  // VAR — AC branches, reactive power: same idea
 const FLOW_FLOOR_A = 0.05; // A — DC branches: same idea, in current rather than power (no Q concept)
-const FLOW_Q_COLOR = '#f2c94c'; // yellow, distinct from --acc (P) and the category tick hues
+// Reactive-power marker colour is SKIN.flowQ (default yellow, distinct from
+// --acc for P and from the category hues).
 // Trailing-window flow value at ONE TERMINAL of a branch (July 2026 fix:
 // arrows now use THROUGH power — v_node·i at the queried terminal, exactly
 // the 'pin:'/'pout:' quantity from ingestMeta — not ABSORBED power vb·i as
@@ -5302,8 +5433,11 @@ function renderPlots() {
   updatePlotStepInfo();
   drawAllPlots();
 }
+// A skin with plot.light renders on a white card in both OS themes, so the
+// dark-mode plot palette must not be applied under it.
+function plotDark() { return !SKIN.plot.light && matchMedia('(prefers-color-scheme: dark)').matches; }
 function drawAllPlots() {
-  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const dark = plotDark();
   S.plots.forEach(pl => (live ? drawOnePlot(pl, dark) : drawEmptyPlot(pl, dark)));
 }
 // No run data at all (fresh page, New, or a circuit just loaded). Blanking the
@@ -5318,7 +5452,7 @@ function drawEmptyPlot(pl, dark) {
   c.width = W * 2; c.height = H * 2;
   const ctx = c.getContext('2d'); ctx.scale(2, 2);
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#898781'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillStyle = SKIN.plot.text; ctx.font = '12px ' + SKIN.plot.font; ctx.textAlign = 'center';
   ctx.fillText('No results yet. Press Run.', W / 2, H / 2 + 4);
   ctx.textAlign = 'left';
   c._geom = null; // no axes to invert a pointer gesture against
@@ -5445,8 +5579,8 @@ function drawOnePlot(pl, dark) {
   const yz = yZoom[pl.id];
   if (yz) { if (rl && yz.L) rl = yz.L; if (rr && yz.R) rr = yz.R; }
   ctx.clearRect(0, 0, W, H);
-  ctx.strokeStyle = dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.09)';
-  ctx.fillStyle = '#898781'; ctx.font = '10px sans-serif';
+  ctx.strokeStyle = dark ? SKIN.plot.gridDark : SKIN.plot.gridLight;
+  ctx.fillStyle = SKIN.plot.text; ctx.font = '10px ' + SKIN.plot.font;
   // Tick labels are formatted from the axis SPAN, not the values: zoomed into
   // 59.98–60.02 Hz, a fixed .toFixed(0) printed "60" five times over. The pads
   // then follow the widest label so a 6-decimal or 400000-size label isn't
@@ -5463,10 +5597,20 @@ function drawOnePlot(pl, dark) {
     if (labR) ctx.fillText(labR[i], W - rightPad + 3, y + 3);
   }
   for (let i = 0; i <= 6; i++) { const x = leftPad + (W - leftPad - rightPad) * i / 6; ctx.fillText((t0 + tspan * i / 6).toFixed(1) + 'ms', x - 12, H - 3); }
+  if (SKIN.plot.frame) { // boxed axes with vertical time gridlines, the scope look
+    ctx.save(); ctx.strokeStyle = SKIN.plot.gridLight;
+    for (let i = 1; i < 6; i++) {
+      const x = Math.round(leftPad + (W - leftPad - rightPad) * i / 6) + 0.5;
+      ctx.beginPath(); ctx.moveTo(x, 6); ctx.lineTo(x, H - 20); ctx.stroke();
+    }
+    ctx.strokeStyle = SKIN.plot.frame; ctx.lineWidth = 1;
+    ctx.strokeRect(leftPad + 0.5, 6.5, W - leftPad - rightPad - 1, H - 26);
+    ctx.restore();
+  }
   series.forEach(s => {
     const r = s.axis === 'R' ? rr : rl;
     if (!r) return;
-    ctx.strokeStyle = s.color; ctx.lineWidth = 1.3; ctx.setLineDash(s.dash);
+    ctx.strokeStyle = s.color; ctx.lineWidth = SKIN.plot.lineW; ctx.setLineDash(s.dash);
     ctx.beginPath();
     const plotW = W - leftPad - rightPad;
     const yval = v => 6 + (H - 26) * (1 - (v - r.mn) / (r.mx - r.mn));
@@ -5513,7 +5657,7 @@ function drawOnePlot(pl, dark) {
   if (resultsStale()) {
     ctx.fillStyle = dark ? 'rgba(17,17,17,.62)' : 'rgba(255,255,255,.66)';
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#898781'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = SKIN.plot.text; ctx.font = '12px ' + SKIN.plot.font; ctx.textAlign = 'center';
     ctx.fillText('Circuit changed since this run. Press Run to update.', W / 2, H / 2 + 4);
     ctx.textAlign = 'left';
   }
@@ -5768,7 +5912,7 @@ function bindPlotResizer(grip, pl, c) {
     if (!drag) return;
     pl.h = Math.max(PLOT_H_MIN, Math.min(PLOT_H_MAX, Math.round(drag.h + e.clientY - drag.y)));
     c.style.height = pl.h + 'px';
-    if (live) drawOnePlot(pl, matchMedia('(prefers-color-scheme: dark)').matches);
+    if (live) drawOnePlot(pl, plotDark());
   });
   const end = () => { drag = null; };
   grip.addEventListener('pointerup', end);
@@ -5776,7 +5920,7 @@ function bindPlotResizer(grip, pl, c) {
   grip.addEventListener('dblclick', () => {
     delete pl.h;
     c.style.height = PLOT_H0 + 'px';
-    if (live) drawOnePlot(pl, matchMedia('(prefers-color-scheme: dark)').matches);
+    if (live) drawOnePlot(pl, plotDark());
   });
 }
 
@@ -6143,6 +6287,7 @@ function loadDemo(autorun = true) {
   render();
   if (autorun) setTimeout(runEMTLive, 400);
 }
+const badSkin = initialSkin(); // before anything paints, so the first frame is already in the chosen skin
 initPlots();
 zoomMode = ['x', 'y', 'box'].includes(localStorage.getItem('emt_zoommode')) ? localStorage.getItem('emt_zoommode') : 'x';
 syncZoomModeUI();
@@ -6159,4 +6304,6 @@ syncFab(false); // sticky Run starts in its Run state
 bindFab(); // ...and appears only once the real Run button scrolls away
 buildExamplesMenu(); // populate the Examples picker from the embedded set
 bootFromUrl(); // ?example=<name> if present and known, else the Demo circuit
+if (badSkin) showWarn('No such skin: "' + badSkin + '". Available: '
+  + Object.keys(SKINS).join(', ') + '. Using ' + SKIN.label + '.', true);
 onCanvasResize(); // sync the camera to the element's real aspect (VIEW0's 680:340 is only nominal)
