@@ -5090,7 +5090,16 @@ console.log('gfm status:', els_stubs.stat.textContent);
  const lightBody=(/body\{[^}]*background:(#[0-9a-f]{6})/.exec(css)||[])[1];
  const darkBody=(/@media\(prefers-color-scheme:dark\)\{body\{background:(#[0-9a-f]{6})\}\}/.exec(css)||[])[1];
  const fails=[];
- [['light',lightBlk,lightBody],['dark',darkBlk,darkBody]].forEach(([theme,blk,body])=>{
+ // Skins (html[data-skin=NAME] .emt{...} plus their own body background) are
+ // checked exactly like the two OS themes. A skin token block with no body
+ // rule fails the parse rather than being skipped, so a new skin cannot opt out.
+ const themes=[['light',lightBlk,lightBody],['dark',darkBlk,darkBody]];
+ for(const m of css.matchAll(/html\[data-skin=([a-z0-9_-]+)\] \.emt\{--sfc:[^}]*\}/g)){
+  const bm=new RegExp('html\\[data-skin='+m[1]+'\\] body\\{background:(#[0-9a-f]{6})\\}').exec(css);
+  themes.push(['skin '+m[1],m[0],bm&&bm[1]]);
+ }
+ if(themes.length<3) fails.push('no skin token block found (expected html[data-skin=classic] .emt{...})');
+ themes.forEach(([theme,blk,body])=>{
   const t=n=>tok(blk,n);
   if(!blk||!body||!t('sfc')){fails.push(theme+': could not parse the token block');return;}
   const surfaces={body:body,sfc1:t('sfc1'),sfc:t('sfc')};
@@ -5126,7 +5135,7 @@ console.log('gfm status:', els_stubs.stat.textContent);
   });
  });
  if(fails.length) fails.forEach(f=>console.log('  contrast: '+f));
- record('docs','every text token clears WCAG AA 4.5:1 on every surface, both themes', !fails.length);
+ record('docs','every text token clears WCAG AA 4.5:1 on every surface, both themes and every skin', !fails.length);
 }
 
 // ---- the help panel's shortcut list matches the real handler ----

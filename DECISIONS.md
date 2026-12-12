@@ -4283,3 +4283,51 @@ gives a 5.4e-13 floor and keeps every measurement with margin.
 `verification/README.md`. It was never specified before, which is why the first
 case had to invent it. The load-bearing item is a closed form, or an explicit
 statement that none exists.
+
+## 2026-12-11: skins, and the first alternative skin "Classic EMT"
+
+**A skin is data, not forked rendering code.** The chrome was already driven by
+the CSS custom properties on `.emt`, so a skin restyles it with one token block
+plus a few shape overrides behind `html[data-skin=<name>]` in `src/shell.html`.
+What CSS cannot reach (symbol ink and stroke widths, category colours, wire and
+terminal geometry, the sheet grid, junction dots, power-flow and Q-arrow
+colours, plot trace palette, grid, frame and font) moved into one `SKINS`
+object at the top of `src/ui.js`, and `render()`, `blockSymbol()`'s callers and
+the plot code read `SKIN.*` without ever branching on a skin's name. Adding a
+skin is a new `SKINS` entry plus a token block. The symbols themselves are not
+re-drawn per skin: they were already IEC-style line art, so a skin changes how
+they are inked, not what they are.
+
+**The default skin is the pre-skin look, verified, not assumed.** Every default
+`SKINS` value is the literal the code hardcoded before, and the default skin
+REMOVES the `data-skin` attribute instead of setting one, so no skin selector
+can match. Checked in the browser on `showcase` after a run, old build against
+new: identical canvas SVG markup, identical plot pixels, identical Library
+thumbnails and computed chrome styles. `index.html` is not byte-identical (it
+now contains the skin code and the Classic EMT CSS); that is the only
+difference. The picker lives in the gear (Numerics) popover under a new
+Appearance heading rather than in the toolbar, because a visible control would
+have changed the default layout that the wiki screenshots record.
+
+**Switching is live and presentation-only.** `applySkin()` touches neither `S`
+nor the run results; it rebuilds the Library thumbnails (binding their drag
+handlers once, so a rebuild cannot double-add a block) and redraws the canvas
+and plots. The choice persists in `localStorage` (`emt_skin`); `?skin=` applies
+for one visit without overwriting it, the same way `?example=` opens a case
+without becoming the landing page, and an unknown name falls back with a
+warning in the notice band.
+
+**Classic EMT is light-only and held to the same contrast bar.** A white sheet
+is the point of it, so its selector deliberately outranks the dark-mode tokens
+and the plots ignore the OS dark theme under it. The `smoke_test.js` WCAG check
+now parses every `html[data-skin=...]` token block with its body background and
+fails a skin that has no body rule; break-tested by lightening `--tx3` and by
+deleting the body rule.
+
+**Naming.** The skin is named for the genre ("Classic EMT"), not after any
+product. It is inspired by the conventions of traditional desktop EMT programs
+(white sheet, fine grid, thin black line art, junction dots, scope-style
+traces) and uses no vendor's name, logo, icons, artwork or assets anywhere in
+code, CSS, comments or docs; every symbol is drawn from generic schematic
+conventions. Same rule as TRADEMARK.md applies in the other direction: we do
+not borrow other projects' marks any more than we let ours be borrowed.
