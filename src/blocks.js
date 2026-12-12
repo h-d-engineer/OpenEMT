@@ -3683,6 +3683,13 @@ function makePFCs(topo, dt, nph) {
       // 1-ph only: own frame clock + one-cycle phasor extraction (see update)
       th: 0, bufS: new Float64Array(NW), bufC: new Float64Array(NW),
       sumS: 0, sumC: 0, bidx: 0, bcnt: 0, Ire: 0, Iim: 0,
+      // 1-ph only: loss-of-supply test (SPEC §2). One-cycle averages of the
+      // power the node really delivers (W) and the power the injected phasor
+      // assumes (We), samples since the block last started (on), and the
+      // hold-off after a trip (hold counts down from back).
+      bufW: new Float64Array(NW), bufE: new Float64Array(NW), sumW: 0, sumE: 0,
+      on: 0, hold: 0, back: 0,
+      Vre: 0, Vim: 0,
       inject(I, be) {
         if (dc >= 0) I[dc] += this.icmd;
         if (!ac) return;
@@ -3724,6 +3731,15 @@ function makePFCs(topo, dt, nph) {
           // phasor convention (same as im): a signal √2·(U_re·sin θ + U_im·cos θ)
           // has phasor U_re + j·U_im, so U_re = √2·<v·sin θ> over one cycle.
           const v = this.vac[0], sn = Math.sin(this.th), cs = Math.cos(this.th);
+          // Vre/Vim and Ire/Iim still hold the pair inject() used for THIS
+          // solve. Skipped until the phasor window has filled once: a partial
+          // window is not a phasor.
+          if (this.bcnt === NW) {
+            const i1 = Math.SQRT2 * (this.Ire * sn + this.Iim * cs);
+            const w = v * i1, e = Math.SQRT2 * (this.Vre * sn + this.Vim * cs) * i1;
+            this.sumW += w - this.bufW[this.bidx]; this.bufW[this.bidx] = w;
+            this.sumE += e - this.bufE[this.bidx]; this.bufE[this.bidx] = e;
+          }
           this.sumS += v * sn - this.bufS[this.bidx];
           this.sumC += v * cs - this.bufC[this.bidx];
           this.bufS[this.bidx] = v * sn;
@@ -3735,16 +3751,30 @@ function makePFCs(topo, dt, nph) {
           const vm2 = this.Vre * this.Vre + this.Vim * this.Vim; // |V|² (rms²)
           v2 = 2 * vm2; // squared peak amplitude, so the UV test below is common to both paths
         }
-        const gridOK = !(P.tgrid >= 0 && t * 1000 >= P.tgrid) &&
+        // Loss of supply, 1-ph only: a node with no source behind it delivers no
+        // average power however healthy its voltage looks, and the one-cycle
+        // window above can keep such a node alive (SPEC §2). Drawing only
+        // (sumE > 0): an exporting block really can feed an island. Judged only
+        // on a full window of running samples. The hold is at least one full
+        // window, so the UV test that allows the restart sees only voltage this
+        // block did not make; a restart that trips again sooner than its own
+        // hold doubles it, so a ringing dead node always gets time to decay.
+        if (this.hold > 0) this.hold--;
+        else if (lat && this.on > NW && this.icmd > 0 && this.sumE > 0 && this.sumW < 0.25 * this.sumE) {
+          this.back = this.on <= NW + this.back ? 2 * this.back : NW;
+          this.hold = this.back;
+        }
+        const gridOK = !(P.tgrid >= 0 && t * 1000 >= P.tgrid) && !this.hold &&
           (!ac || Math.sqrt(v2) >= 0.5 * Math.SQRT2 * vPh(P.Vac, nphB)); // UV shutdown
         if (!gridOK) {
           this.icmd = 0; this.integ = 0; this.kdraw = 0; this.cur = 0;
-          this.Ire = 0; this.Iim = 0;
+          this.Ire = 0; this.Iim = 0; this.on = 0;
           // keep the frame clock advancing while shut down, so the phasor is
           // still aligned with the grid when it recovers
           if (lat) { this.th += 2 * Math.PI * fAC * h; if (this.th > 2 * Math.PI) this.th -= 2 * Math.PI; }
           return;
         }
+        if (!lat || this.bcnt === NW) this.on++;
         const err = P.Vref - vdc;
         this.integ += P.ki * h * err;
         const raw = P.kp * err + this.integ;

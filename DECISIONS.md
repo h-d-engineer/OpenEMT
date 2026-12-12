@@ -4436,3 +4436,26 @@ tenth of the voltage drop shown for this site (0.0011 against 0.0120 pu) and und
 third of the real losses in all three, so the readings are not steady states of one set
 of impedances. The simulation and the phasor check agreed on the fitted values too:
 they share their inputs, so that agreement tests the solver and never the data.
+
+## 2026-12-11: single-phase PFC stops when its supply is gone, found by power and not voltage
+
+Follows the `datacenter_simple` entry above, which worked around this. A lateral `pfc`
+beside a capacitor kept a disconnected bus alive because its current comes from a
+one-cycle voltage average: at 1.5 times the line frequency that lag is 90 degrees, the
+block looks like an inductor, and it resonates with the capacitor (SPEC section 2
+derives the voltage, 522 V against 522 to 528 V simulated). The bus sits ABOVE nominal, so an
+undervoltage test cannot see it. The block now compares the power its node really
+delivers over a cycle with the power its current assumes, the classical directional /
+underpower relay criterion, and shuts down below one quarter.
+
+Three details were settled by measurement. The limit is 1/4 and not 1/2, because a deep
+sag on a live source reaches 0.52. The test needs a full cycle of running samples,
+because judging a partly filled window tripped the block on a live source at startup.
+The restart hold doubles on back-to-back trips, because a fixed one let a low-loss
+inductor and capacitor restart the block forever.
+
+The 3-phase path was checked and is unchanged: its draw is in phase with the voltage,
+so it only discharges the bus. Every case tried with the supply connected (sags, 50 Hz
+on a 60 Hz block, light load, the shipped examples) is bit-identical to before. Not
+covered: a block exporting with `rev = 1` into an isolated node, which has a real
+energy source and is an islanding question.

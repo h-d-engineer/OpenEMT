@@ -118,12 +118,6 @@ order.
 
 ## Model fidelity
 
-- **Single-phase PFC keeps a disconnected bus alive.** With its breaker opened while
-  running, a lateral `pfc` next to a capacitor sustains its own AC voltage and goes on
-  feeding its DC link from nothing (found 2026-12-11 in `datacenter_simple` with the
-  contactor set at 0.7 pu). The one-cycle phasor window injects a current that does not
-  depend on the present node voltage, so nothing notices that the source is gone. Needs
-  a loss-of-supply test in the block, with a regression on a plain breaker opening.
 - **Diode rectifier block** (six-pulse and single-phase) for motor-drive front ends:
   the pump and fan loads in the PNNL data center cases are resistors without it, so
   they carry no harmonics and no DC-link hold-up.

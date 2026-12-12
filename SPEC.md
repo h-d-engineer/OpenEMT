@@ -2565,10 +2565,73 @@ every pre-existing circuit is bit-identical. Cost on the 1-ph side is a
 one-cycle lag on the drawn-power envelope, the same accepted trade `pq`/`zip`/
 `im` already make.
 
+**Loss of supply (December 2026 derivation).** The window that buys stability
+also hides the loss of the source. Open a breaker upstream and leave only a
+capacitor `C` on the AC node: with `ω0 = 2π·f`, `T = 1/f` and the drawn phasor
+`I = P·A/|A|²`, where `A = <V>` is the one-cycle average of the terminal phasor,
+the node obeys `C·(dV/dt + jω0·V) = −P·A/|A|²`. Try a voltage that rotates
+against the block's clock, `V = U·e^{jωt}`. The window returns
+`A = V·sinc(ωT/2)·e^{−jωT/2}`, so the drawn current LAGS the voltage by `ωT/2`.
+At `ω = ω0/2` that lag is exactly 90 degrees and `sinc = 2/π`: the
+block looks like an inductor and simply resonates with the capacitor,
+```
+C·(ω0 + ω0/2)·U = P/((2/π)·U)   ⇒   U_rms = sqrt(π·P/(3·ω0·C)),  at 1.5·f
+```
+The real power at the terminal is then zero, but the block still believes it is
+drawing `P` and pays `P` into the DC link. (Check: 4.915 kW and 50 µF at 60 Hz
+give 522 V at 90 Hz; simulated runs settle between 522 and 528 V, at 90 Hz. The
+derivation drops the image term of the sliding window.) The voltage is HIGHER than
+nominal for a small capacitor, so no undervoltage threshold can see this state.
+
+*Test.* What gives it away is the power. An isolated node holds only passive
+parts and stored energy, so over whole cycles it cannot deliver any:
+`<v·i> ≤ 0` once the stored charge is spent. This is the classical directional /
+underpower relay criterion (device functions 32 and 37) applied at the block's
+own terminal. Over the same one-cycle window, compare
+```
+W  = <v·i>      v = the node voltage actually solved, i = the current injected
+We = <v_r·i>    v_r = √2·(V_re·sin θ + V_im·cos θ), the phasor i was computed from
+supply lost when   i_cmd drawing (We > 0)  and  W < We/4
+```
+With a real source `v_r = v` in steady state and `W = We` whatever `P` does,
+because both averages see the same current samples (comparing with `P` itself
+would misfire on a short pulse of power near a voltage zero). Behind an open
+breaker `W ≤ 0`. The factor 1/4 is the middle of the measured gap. During a sag
+the current is still sized from the old, higher voltage, so `W/We` falls with the
+voltage, but the undervoltage test ends the draw first: the lowest value measured
+on a live source was 0.52 (a near-bolted fault, at the moment of undervoltage
+shutdown), and a 50 Hz grid on a block left at `f = 60` gives 0.90. A factor of
+1/2 was tried and rejected: the fault in `datacenter_simple` reached it while the
+supply was still connected. Several blocks on one dead node are
+covered too: their `W` sum to at most zero, so at least one trips, and the
+argument repeats for those left.
+
+*Action.* Same shutdown as undervoltage (`i_cmd`, the integrator and the AC draw
+go to 0), held for one full window, so the next undervoltage test sees only
+voltage the block did not make itself. After that the block restarts by the
+ordinary undervoltage test. The test needs a full window of running samples after
+every start, because a ratio over a few samples near a voltage zero means
+nothing. If a restart trips again sooner than its last hold, the hold doubles.
+That matters when an inductor and the capacitor ring near the line frequency: a
+fixed hold let such a node (0.02 ohm, 150 mH, 200 µF) restart the block forever,
+while a doubling one always outlasts the ringing. A low-loss node can still need
+several retries, up to a few seconds, before it is finally dead.
+
+*Scope.* Drawing only. With `rev = 1` and power flowing DC to AC the block has a
+real energy source behind it and CAN feed an isolated node: that is islanding, a
+different question, and this test leaves it alone. The 3-phase path does not
+have this state: its draw is `kdraw·v` from the previous step, always in phase
+with the voltage, so it can only discharge a capacitor, and it dies within a
+few cycles of the breaker opening. It keeps its known one-step-lag limit (the
+"obvious port" paragraph above): with NO capacitance at the node and `kdraw`
+above the node conductance it rings step to step, source or no source.
+
 **Validated** (smoke_test.js): on a lateral on each of A, B, and C, AC-terminal
 power equals DC-terminal power to 0.00%, power factor is 1.0000, the terminal
 sits just below the source (absorbing, and bounded, which is what catches the
-old instability), and the result is phase-independent.
+old instability), and the result is phase-independent. Loss of supply: a breaker
+opens upstream of a tap, capacitor and running block; AC bus and DC link must die
+on each phase, and the block must restart when the breaker recloses.
 
 #### Single-phase GFM inverter (July 2026 derivation)
 The GFM's electrical branch (EMF-behind-RL companion) and both control laws
