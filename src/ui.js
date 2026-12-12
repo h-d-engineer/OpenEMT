@@ -38,6 +38,7 @@ const SKINS = {
   },
   classic: {
     label: 'Classic EMT',
+    dock: true,          // gets the docked workbench layout (dock.js)
     ink: '#000000',
     catColors: {},       // monochrome schematic: every symbol in ink
     symW: 1.1, symSelW: 1.8,
@@ -531,7 +532,7 @@ function render() {
       '" font-size="' + fs + '" font-family="system-ui,sans-serif" pointer-events="none">Empty canvas.</text>';
     h += '<text x="' + cx + '" y="' + (cy + fs * 0.5) + '" text-anchor="middle" fill="' + tx3 +
       '" font-size="' + fs * 0.82 + '" font-family="system-ui,sans-serif" pointer-events="none">' +
-      'Open the Library to place a block, or pick a circuit from Examples.</text>';
+      'Open the ' + (dockOn ? 'Components tab' : 'Library') + ' to place a block, or pick a circuit from Examples.</text>';
     h += '<text x="' + cx + '" y="' + (cy + fs * 1.8) + '" text-anchor="middle" fill="' + tx3 +
       '" font-size="' + fs * 0.82 + '" font-family="system-ui,sans-serif" pointer-events="none">' +
       'Every circuit needs a Ground, and a Probe to plot.</text>';
@@ -583,6 +584,7 @@ function render() {
     });
   }
   cnv.innerHTML = h;
+  syncTree();
 }
 
 // ---- IEC-style block symbols (SPEC §3). The block IS the symbol: no boxes.
@@ -4312,6 +4314,7 @@ function applySkin(name, persist) {
   if (persist) { try { localStorage.setItem('emt_skin', name); } catch (e) { /* private mode: session only */ } }
   syncSkinUI();
   buildLibrary();       // thumbnails carry the skin's ink and stroke
+  syncDock();           // the skin decides the layout as well as the colours
   render();             // canvas re-reads the CSS tokens and SKIN
   if (typeof drawAllPlots === 'function' && S.plots) drawAllPlots(); // series colours come from SKIN.plot
 }
@@ -4463,7 +4466,7 @@ function buildHelp() {
   if (!el) return;
   el.innerHTML =
     '<div class="help-col"><h3>On the canvas</h3><dl>'
-    + CANVAS_HELP.map(([k, v]) => '<dt>' + escAttr(k) + '</dt><dd>' + escAttr(v) + '</dd>').join('')
+    + (dockOn ? Object.entries({ ...Object.fromEntries(CANVAS_HELP), ...DOCK_HELP }) : CANVAS_HELP).map(([k, v]) => '<dt>' + escAttr(k) + '</dt><dd>' + escAttr(v) + '</dd>').join('')
     + '</dl></div>'
     + '<div class="help-col"><h3>Keyboard</h3><dl>'
     + SHORTCUTS.map(([k, v]) => '<dt><kbd>' + escAttr(k) + '</kbd></dt><dd>' + escAttr(v) + '</dd>').join('')
@@ -5715,6 +5718,7 @@ function setNotice(msg, level, sticky) {
   if (lab) lab.textContent = level === 'warn' ? 'Warning' : 'Cannot run this circuit';
   box.className = 'notice on ' + (level === 'warn' ? 'warn' : 'err');
   box.dataset.sticky = sticky ? '1' : '';
+  logMsg(level === 'warn' ? 'warn' : 'err', msg);
   syncCanvasHeight(); onCanvasResize(); // the band changes the canvas top
 }
 function showError(msg, sticky) { setNotice(msg, 'err', sticky); }
@@ -6064,11 +6068,15 @@ function openPicker(plotId, btn) {
   });
   h += '</div>';
   pop.innerHTML = h;
-  const r = pickerBtn.getBoundingClientRect(), er = document.querySelector('.emt').getBoundingClientRect();
   pop.style.display = 'block';
+  // .emt, or the workspace when the docked layout has moved the list into it
+  const r = pickerBtn.getBoundingClientRect(), er = pop.offsetParent.getBoundingClientRect();
   pop.style.left = Math.max(0, r.right - er.left - 240) + 'px';
   pop.style.top = (r.bottom - er.top + 4) + 'px';
   filterPicker(pickerFilter);
+  // The docked window does not scroll, so a list that runs past the bottom edge
+  // could never be reached: slide it up to fit.
+  if (dockOn) pop.style.top = Math.max(0, Math.min(r.bottom - er.top + 4, er.height - pop.offsetHeight - 8)) + 'px';
 }
 function reopenPicker() { if (pickerPlot != null) openPicker(pickerPlot, pickerBtn); }
 function filterPicker(v) {
@@ -6253,6 +6261,7 @@ function stopSim() {
 // at the schematic is worse than the problem being solved.
 const PLOT_VISIBLE_MIN = 120; // px of WAVEFORM that counts as "you can see it"
 function revealPlots() {
+  if (dockOn) return; // the graphs pane is always on screen
   // Measure the plot canvas, not the card. The card's top 35px or so is its
   // title row and its bottom is the legend, so aiming at the card left only
   // 55px of actual trace on a phone: technically visible, not actually useful.
@@ -6299,6 +6308,7 @@ function loadDemo(autorun = true) {
   render();
   if (autorun) setTimeout(runEMTLive, 400);
 }
+initDock(); // before the skin, which decides whether the docked layout is on
 const badSkin = initialSkin(); // before anything paints, so the first frame is already in the chosen skin
 initPlots();
 zoomMode = ['x', 'y', 'box'].includes(localStorage.getItem('emt_zoommode')) ? localStorage.getItem('emt_zoommode') : 'x';

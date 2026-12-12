@@ -5226,7 +5226,7 @@ console.log('gfm status:', els_stubs.stat.textContent);
    i++;
   }
  };
- ['ui.js','solver.js','blocks.js','import.js'].forEach(f=>{
+ ['ui.js','dock.js','solver.js','blocks.js','import.js'].forEach(f=>{
   const fp=path.join(__dirname,'src',f);
   if(fs.existsSync(fp)) scanJs('src/'+f, fs.readFileSync(fp,'utf8'));
  });
@@ -5239,6 +5239,31 @@ console.log('gfm status:', els_stubs.stat.textContent);
  });
  if(bad.length) bad.slice(0,8).forEach(b=>console.log('  dash: '+b));
  record('docs','no em/en dashes in user-visible strings or markup', !bad.length);
+}
+
+// ---- the docked layout reaches every toolbar control ----
+// dock.js moves the toolbar's controls into its tabs by selector, and hides
+// whatever it does not move. So a renamed id loses a button silently, and a
+// control added to the toolbar later would simply not exist in that layout.
+// Both directions are checked, against the real data and the real markup.
+{
+ const fs=require('fs'), path=require('path'), vm=require('vm');
+ const {tabs,pinned,omit}=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'src','dock.js'),'utf8')
+   +'\n;({tabs:DOCK_TABS,pinned:DOCK_PINNED,omit:DOCK_OMIT})',{});
+ const sh=fs.readFileSync(path.join(__dirname,'src','shell.html'),'utf8').split('</style>')[1].replace(/<!--[\s\S]*?-->/g,'');
+ const bar=sh.slice(sh.indexOf('<div class="pal">'),sh.indexOf('<button id="fabrun"'));
+ const pop=sh.slice(sh.indexOf('<div id="simadv"'),sh.indexOf('<div class="main">'));
+ const taken=[...pinned,...tabs.flatMap(t=>t.groups.flatMap(g=>g[1])).filter(i=>typeof i==='string')].map(s=>s.replace(/^\^?#/,''));
+ const bad=[];
+ taken.forEach(id=>{ if(!sh.includes('id="'+id+'"')) bad.push('tab item #'+id+' is not in shell.html'); });
+ taken.filter((id,i)=>taken.indexOf(id)!==i).forEach(id=>bad.push('#'+id+' is placed twice'));
+ const ctl=[...(bar+pop).matchAll(/<(button|select|input)\b[^>]*>/g)].map(m=>m[0]);
+ if(ctl.length<25) bad.push('only '+ctl.length+' toolbar controls parsed: the markup moved, fix this check');
+ ctl.forEach(c=>{const id=(/ id="([^"]+)"/.exec(c)||[])[1];
+  if(!id) bad.push('toolbar control with no id, so it cannot be docked: '+c.slice(0,70));
+  else if(!taken.includes(id)&&!omit.includes(id)) bad.push('#'+id+' is unreachable in the docked layout');});
+ bad.forEach(b=>console.log('  dock: '+b));
+ record('docs','the docked layout places every toolbar control exactly once', !bad.length);
 }
 
 summary();
