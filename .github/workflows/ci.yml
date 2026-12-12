@@ -62,3 +62,6 @@ jobs:
 
       - name: Headless API suite (core.js + CLI + MCP)
         run: node api/test_api.js
+
+      - name: Wiki block tables match the block catalog
+        run: node docs/wiki/gen.js --check

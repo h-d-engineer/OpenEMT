@@ -4331,3 +4331,25 @@ traces) and uses no vendor's name, logo, icons, artwork or assets anywhere in
 code, CSS, comments or docs; every symbol is drawn from generic schematic
 conventions. Same rule as TRADEMARK.md applies in the other direction: we do
 not borrow other projects' marks any more than we let ours be borrowed.
+
+## 2026-12-11: the user wiki lives in docs/wiki/, and its block tables are generated
+
+The user documentation (blocks, interface, examples, CLI and MCP) goes in
+`docs/wiki/` as Markdown in this repo, not in the GitHub wiki. The GitHub wiki is
+a separate git repository: a pull request that changes a block cannot update its
+page in the same change, CI cannot check it, and its images live outside this
+history. In-repo pages are versioned with the code, render on GitHub with
+relative links and images, and sit next to the existing `docs/MCP.md`. (They are
+not rendered at openemt.pro: `.nojekyll` keeps Pages serving the app as-is.)
+
+Each block's parameter table, terminal count and verification tier is GENERATED
+into its page by `docs/wiki/gen.js` from `DEFS` (through `api/core.js`, the one
+headless loader) and from the VALIDATION.md scoreboard and manifest, between
+marker comments, with the prose written around them. `node docs/wiki/gen.js
+--check` fails when a table drifts or a `DEFS` type has no page, and runs in CI.
+Same principle as the in-app verification badge: every hand-maintained copy of a
+parameter list or an accuracy claim in this project has gone stale at least once.
+
+Screenshots are cropped PNGs kept under about 100 KB each, for the same reason the
+verification cases were recaptured small: git cannot compress an image further and
+history is permanent.
