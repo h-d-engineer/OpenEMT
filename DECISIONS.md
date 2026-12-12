@@ -4353,3 +4353,20 @@ parameter list or an accuracy claim in this project has gone stale at least once
 Screenshots are cropped PNGs kept under about 100 KB each, for the same reason the
 verification cases were recaptured small: git cannot compress an image further and
 history is permanent.
+
+## 2026-12-11: a power-flow start that cannot be applied is announced, and the CLI still refuses
+
+With Init from PF on, the app used to fall back to a cold start without a word
+when the power flow failed or refused the circuit, while the CLI's `--pf` stopped
+with an error. The two now differ on purpose: the app warns in the notice band and
+runs anyway, because there the setting is a saved checkbox; the CLI still fails,
+because `--pf` is typed for that run and a script must never silently get a
+different start than it asked for. The app stays quiet on circuits with no AC
+source, which have nothing to initialize.
+
+The two phase-tap examples shipped with `pfinit: true` although the power flow
+always refuses a tap, so the CLI advised a step it would then reject. They now ship
+with it off; they started cold before and still do. `ieee9bus` gained `Vbase` on its
+230 kV buses, which had been labelled about 13 pu against the 16.5 kV slack: solved
+voltages are unchanged. A new sweep over every shipped example guards both, and was
+break-tested by restoring each old value.

@@ -184,6 +184,7 @@ steady state of the file; they guard wiring typos and cross-block regressions.
 | `fixture:central_ups` | `examples/central_ups.json` | UPS trip blackout + 360 V battery catch + IT ride-through |
 | `fixture:central_ups_sag` | `examples/central_ups_sag.json` | sag ~24% retained + DC handoff + IT >95% (case-study numbers) |
 
+| `example:power-flow` | every file in `examples/` | a case saved with Init from PF on must actually solve; every energized bus label reads 0.85 to 1.15 pu (catches a wrong voltage base) |
 | `example:ieee39bus` | `examples/ieee39bus.json` | 147-block system: PF converges, all 39 buses inside 0.9 to 1.1 pu, all 10 machines on nominal after an undisturbed PF-initialized run |
 | `example:radial_feeder` | `examples/radial_feeder.json` | selectivity: the tripped lateral drops to ~0 V, the other two stay within 10% of pre-trip |
 | `example:single_phase_lateral` | `examples/single_phase_lateral.json` | PF refuses the tap (documented behaviour); only the tapped phase sags; a lateral fault collapses the 240 V service while A and C ride through |

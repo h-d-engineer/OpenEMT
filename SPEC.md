@@ -4348,10 +4348,11 @@ positive-sequence power flow cannot represent an unbalanced lateral at all; tran
 both windings share the ground reference (no isolated secondary); machine
 states (syncgen/gfm rotor angle, EMF, filtered P/Q) can now be initialized from
 a positive-sequence power-flow solve ("Init from PF", `solvePowerFlow`), which
-removes the cold-start electromechanical swing, but passive-element histories
-(line currents, cap voltages) and plain `src` sources still start at t=0 with
-zero initial conditions, so a brief electrical inrush over the first cycles
-remains even from a power-flow start; **weak-bus start envelope for `syncgen`**
+removes the cold-start electromechanical swing, and passive-element histories
+(line currents, cap voltages) and plain `src` sources are seeded from the same
+solve (§5 item 32), except that the pass is all-or-nothing: one element that
+cannot seed (a saturated core) leaves every passive history cold, and
+`tline`/`fdline` circuits have no power flow to seed from; **weak-bus start envelope for `syncgen`**
 (§5 item 35, measured July 2026 on a machine tied to an infinite bus through a
 Thevenin reactance, SCR = 3·Vph²/(Xth·Sbase), H = 4 s, Xd' = 0.75 Ω): a COLD
 start must swing from rotor angle 0 to its load angle, and at full (1.0 pu)

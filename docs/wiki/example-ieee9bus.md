@@ -47,8 +47,6 @@ load. A breaker on the largest machine's link opens at 200 ms and recloses at
 
 ## Note on the per-unit labels
 
-After **Power flow**, the bus labels read about 13 pu and show red. The bus
-voltages themselves are right (about 131 kV phase, roughly 0.99 pu of 230 kV);
-the buses in this file have `Vbase = 0`, so per unit is taken against the
-slack generator's own terminal voltage. Set each bus's `Vbase` to the 230 kV
-level (in phase volts, about 132790 V in PH mode) to read true per unit.
+After **Power flow**, the six bus labels read 0.956 to 1.002 pu. Each bus carries
+its own `Vbase` (132790.6 V phase, which is 230 kV line-to-line); without it, per
+unit would be taken against the 16.5 kV slack machine.

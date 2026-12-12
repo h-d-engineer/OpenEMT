@@ -125,13 +125,14 @@ only thins very long runs to cap storage, or set it explicitly for a
 fixed sample spacing). Zoomed-out plots downsample per pixel by min/max
 bucketing so narrow spikes still show at their true amplitude.
 
-The block palette is grouped into four category dropdowns — **Sources/Loads**,
-**Passive**, **Power Electronics**, **Protection/Meas** — instead of one long
-row of buttons; click a category to flip open a flyout of its blocks, click a
-block to drop it on the canvas (the flyout stays open so you can drop several
-of the same kind in a row), and click elsewhere to close it. Each block also
-gets a small colored corner tick on the canvas matching its palette category,
-so a dense schematic is scannable by category at a glance.
+The **Library** button opens a drawer of every block, grouped by function
+(Sources, Loads, Passive, Power Electronics, Protection, Measurement) and drawn
+with the same symbol the canvas uses. Click a block to drop it at a default
+spot, or drag it to where you want it. Each block also gets a small colored
+corner tick on the canvas matching its category, so a dense schematic is
+scannable at a glance. The gear menu also holds an **Appearance** setting: the
+default look, or **Classic EMT**, a white sheet with thin black line art in the
+style of traditional desktop EMT programs.
 
 After a run, small animated markers march along each wire showing which way
 power is actually flowing — into a load, out of a source, or reversing
@@ -267,16 +268,22 @@ marked, the largest machine is promoted automatically. Constant-impedance
 elements (lines, transformers, caps, RLC loads) fold into the admittance
 matrix, and AC PQ (and ZIP) load blocks are treated as P+Q injections.
 
-Honest limits of the current MVP: it initializes **machine** states only, not
-passive-element histories (line currents and cap voltages still start at zero),
-so a brief electrical inrush over the first cycles remains even from a
-power-flow start. The solve is Gauss-Seidel rather than Newton-Raphson, and
-there is no reactive-limit enforcement, tap changing, or N-1 contingency
-screening yet. See SPEC.md section 5.
+The solve is Newton-Raphson, warm-started with a few Gauss-Seidel sweeps and
+falling back to Gauss-Seidel alone, and it enforces generator reactive limits
+(`Qmax`/`Qmin`). It initializes machine states and also the passive-element
+histories (line currents, capacitor voltages), so an undisturbed run starts flat
+instead of with an inrush.
+
+Honest limits: a saturated transformer core cancels the passive-history part and
+those elements then start cold; a circuit containing a phase tap, a
+traveling-wave or frequency-dependent line, or the aggregation coupler has no
+positive-sequence solution here and always starts cold (the app says so when it
+happens); and there is no tap changing or N-1 contingency screening yet. See
+SPEC.md sections 5 and 7.
 
 ## Driving it from an agent (MCP)
 
-The solver core is exposed as an MCP server (`api/mcp-server.js`) with 14
+The solver core is exposed as an MCP server (`api/mcp-server.js`) with 17
 tools, so an agent (Claude Code, Claude Desktop, Cursor, others) can enumerate
 the block catalog, build a circuit, import a PSS/E case, run power flow and
 time-domain simulations, and query results by block ID over the Model Context
@@ -522,17 +529,20 @@ SOC ramping down once it carries the load.
 ## Validation
 
 `node smoke_test.js` runs every block in canned circuits headless and checks
-the results against analytical or independent-solver references (134 checks,
+the results against analytical or independent-solver references (141 checks,
 per-block PASS/FAIL summary). [`VALIDATION.md`](VALIDATION.md) is the
 manifest: per-block checks, reference types, tolerances, and the rationale
 for each tolerance band. Every new block ships with its checks appended to
 the smoke test and a row in that manifest.
 
-**What is not verified, stated plainly.** All of those references are in-house:
-closed-form phasors, a self-contained nodal helper, and structural properties.
-**Zero of the 36 blocks have been cross-checked against a commercial or
-independently-developed EMT program**, because I do not have a licence for one.
-The [scoreboard](VALIDATION.md) triages every block by how much an external
+**What is not verified, stated plainly.** Almost all of those references are
+in-house: closed-form phasors, a self-contained nodal helper, and structural
+properties. **Two of the 36 blocks (`src` and `rlc`) have been cross-checked
+against an independently developed EMT program**, through one case run in PSCAD
+Free Edition ([`rl_series_divider`](verification/PSCAD/rl_series_divider/)).
+Steady state agreed, and the comparison exposed a real first-step defect in
+OpenEMT, since fixed. The other 34 have not been cross-checked. The
+[scoreboard](VALIDATION.md) triages every block by how much an external
 reference would actually settle. If you have PSCAD, PSS/E, PowerFactory or
 similar and twenty minutes, that is the single most useful thing anyone can
 contribute here: see

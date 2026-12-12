@@ -176,6 +176,17 @@ program.command('pf')
     }
   });
 
+// --pf is an explicit request, so a circuit that cannot honour it is an error
+// here, not a quiet cold start: a script must never get a different start than
+// the one it asked for. (The app warns and starts cold instead, because there
+// Init from PF is a saved checkbox rather than something typed for this run.)
+function solvePfOrFail(em) {
+  const hint = ' Omit --pf to run from a cold start.';
+  const pf = em.runPowerFlow();
+  if (pf && pf.err) fail('power flow: ' + pf.err + hint);
+  if (!pf.converged) fail('power flow did not converge (iters=' + pf.iters + ', mismatch=' + pf.maxMismatch + ').' + hint);
+}
+
 // ---- simulation ----
 program.command('run')
   .description('Run a time-domain simulation of a circuit file.')
@@ -191,9 +202,7 @@ program.command('run')
     const lr = resolveCase(em, file);
     if (lr && lr.err) fail(lr.err);
     if (opts.pf) {
-      const pf = em.runPowerFlow();
-      if (pf && pf.err) fail('power flow: ' + pf.err);
-      if (!pf.converged) fail('power flow did not converge (iters=' + pf.iters + ', mismatch=' + pf.maxMismatch + ')');
+      solvePfOrFail(em);
     }
     const r = em.runSimulation({ nph: opts.nph, Tms: opts.Tms, dtUs: opts.dt, plotUs: opts.plot });
     if (r && r.err) fail(r.err);
@@ -348,9 +357,7 @@ program.command('query')
     const lr = resolveCase(em, file);
     if (lr && lr.err) fail(lr.err);
     if (opts.pf) {
-      const pf = em.runPowerFlow();
-      if (pf && pf.err) fail('power flow: ' + pf.err);
-      if (!pf.converged) fail('power flow did not converge (iters=' + pf.iters + ', mismatch=' + pf.maxMismatch + ')');
+      solvePfOrFail(em);
     }
     const sim = em.runSimulation({ nph: opts.nph, Tms: opts.Tms, dtUs: opts.dt });
     if (sim && sim.err) fail(sim.err);

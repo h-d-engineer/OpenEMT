@@ -36,10 +36,9 @@ block) and feed the network from the other.
 the slack reference in the power flow. To model a weaker grid, raise `Rs` or put
 a `line` in series to get a realistic short-circuit ratio.
 
-**Limitations.** Fixed amplitude and frequency, no internal dynamics. It always
-starts at t = 0 with zero initial conditions on everything around it, so
-"Init from PF" does not remove the first-cycle inrush of a `src`-fed network
-(SPEC section 7).
+**Limitations.** Fixed amplitude and frequency, no internal dynamics. On a
+cold start everything around it begins at zero, so an inductive network shows a
+first-cycle inrush; "Init from PF" removes it.
 
 <!-- BEGIN generated:src -->
 | | |

@@ -38,7 +38,7 @@ Below it the toolbar is grouped:
 | **Blocks** | **Library**: show or hide the block drawer. |
 | **Edit** | **Undo**, **Redo**, **Delete** (the selection), **Clear** (the whole canvas), **Layout** (automatic arrangement; Ctrl+Z undoes it), **Wide** (use the full screen width), **Params** and **Science** (show or hide the two side panels). |
 | **File** | **Save**, **Examples…** (the shipped cases, built into the file), **Link** (copy a shareable link to the current example), **Load**, **Import** (a PSS/E RAW case). |
-| **Sim** | **Phases** (1-ph or 3-ph), **V** (the PH or LL voltage convention), **Duration** in ms, and the **⚙** numerics popover. |
+| **Sim** | **Phases** (1-ph or 3-ph), **V** (the PH or LL voltage convention), **Duration** in ms, and the **⚙** popover (numerics, and the skin under Appearance). |
 | **Run** | **Power flow**, **Init from PF**, **Run**, **Stop**. |
 
 On a narrow screen only Library, Examples, Power flow and Run are shown; **⋯ More**
@@ -152,6 +152,8 @@ checks the test suite runs on it.
   at least one step.
 - **⚙ Plot step** (µs, blank = auto): how often a solved step is kept for the
   plots. Auto keeps every sample on normal runs and only thins very long ones.
+- **⚙ Flow arrows**: show or hide the animated power-direction markers on wires.
+- **⚙ Appearance**: the skin, see [Skins](#skins).
 
 **Run settings travel with the file.** Each example and each saved circuit
 carries its duration, time step, plot step, phase mode and Init from PF setting,
@@ -171,24 +173,26 @@ many buses are out of band.
 Per unit is relative to each bus's `Vbase`. A bus with `Vbase = 0` takes its base
 from the slack machine, so on a network with several voltage levels set `Vbase`
 on each bus, or the buses across a transformer from the slack read in the
-slack's base (this is why the [IEEE 9-bus](example-ieee9bus.md) labels read
-about 13 pu).
+slack's base: a 230 kV bus behind a 16.5 kV slack machine would read about 14 pu.
 
 Generators and inverters carry `pfType` (`slack`, `PV` or `PQ`), `Vset` and
 optional `Qmax`/`Qmin`. Exactly one machine should be the slack; if none is
 marked the largest is promoted.
 
 **Init from PF** (on by default) makes **Run** solve the power flow first and
-start every machine at the operating point: correct rotor angle, internal EMF
-and filtered P and Q, with governors and AVRs centred. Without it a machine
-starts at rotor angle 0 and has to swing to its load angle, which looks like a
-large start-up transient and, on a weak bus, can slip a pole and never
-synchronise. If the power flow fails or cannot represent the circuit, Run falls
-back to a cold start. Two things it does not do: passive elements (line currents,
-capacitor voltages) and plain `src` sources still start from zero, so the first
-cycle or two show a small inrush; and the power flow cannot represent a phase
-tap, a traveling-wave or frequency-dependent line, or the aggregation coupler,
-so circuits containing those always start cold.
+start from that operating point: machines get the correct rotor angle, internal
+EMF and filtered P and Q, with governors and AVRs centred, and passive elements
+get the matching line currents and capacitor voltages, so an undisturbed run
+starts flat. Without it a machine starts at rotor angle 0 and has to swing to its
+load angle, which looks like a large start-up transient and, on a weak bus, can
+slip a pole and never synchronise.
+
+If the power flow fails or cannot represent the circuit, Run still goes ahead from
+a cold start and a warning above the canvas says why. A phase tap, a
+traveling-wave or frequency-dependent line, and the aggregation coupler are the
+blocks it cannot represent; untick **Init from PF** on those circuits. One partial
+case: a transformer whose core is saturated at the operating point keeps the
+passive elements cold, so the first cycle or two show a small inrush.
 
 **Saved files and the operating point.** A power flow writes its result onto the
 blocks (`pfInit`, `pfV`), and Save keeps it. In the browser that is harmless:
@@ -268,9 +272,28 @@ https://openemt.pro/?example=ieee9bus&pf=1&run=1
   page). An unknown name shows a notice and falls back to the showcase.
 - `pf=1`: solve the power flow on arrival and annotate the buses.
 - `run=1`: start the simulation on arrival.
+- `skin=classic`: open in that [skin](#skins) for this visit only. It works with
+  or without `example`.
 
 Drop `pf` and `run` to land on the schematic without solving anything. The same
 links work against a local copy of `index.html`.
+
+## Skins
+
+A skin changes how the app looks and nothing else: the circuit, the results and
+the solver are untouched, and switching is immediate. Choose one from **⚙ >
+Appearance**.
+
+- **OpenEMT** (the default): the standard look, which follows your system's light or dark mode.
+- **Classic EMT**: a white sheet with a fine grid, thin black line-art symbols,
+  junction dots and white plots, in the style of traditional desktop EMT
+  programs. It is always light.
+
+![The showcase circuit in the Classic EMT skin](img/ui-classic-emt.png)
+
+The choice is remembered in your browser. A link can carry one for a single visit
+without changing the saved choice: `https://openemt.pro/?skin=classic`. An unknown
+name shows a warning and falls back to the default look.
 
 ## Touch screens
 

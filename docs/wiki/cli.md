@@ -77,7 +77,8 @@ openemt query single_phase_gfm_lateral --block 20 --signal P --tail
 - **`--pf` is explicit.** A file saved with "Init from PF" on prints a warning if
   you run it without `--pf`, because the machines would start cold. On a circuit
   the power flow cannot represent (a phase tap, a traveling-wave line, a scale
-  coupler), `--pf` stops with an error naming the block; run without it.
+  coupler), `--pf` stops with an error naming the block; run without it. (The app warns
+  and starts cold instead, because there it is a saved checkbox.)
 - **Signals are addressed by block ID**, the `#` number in the app. Find it by
   clicking the block in the app (the panel title reads, say, `Probe #17`), or read
   `blocks[].id` in the circuit JSON.

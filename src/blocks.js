@@ -322,7 +322,7 @@ const DEFS = {
   bus: {
     w: 160, h: 16, label: 'Bus',
     params: { name: { v: '', l: 'Name', t: 'text' }, taps: { v: 1, l: '# taps' }, len: { v: 50, l: 'length' }, Vbase: { v: 0, l: 'V base (0=slack)' },
-      Vhi: { v: 0, l: 'V high limit (pu, 0=0.95 default)' }, Vlo: { v: 0, l: 'V low limit (pu, 0=1.05 default)' },
+      Vhi: { v: 0, l: 'V high limit (pu, 0=1.05 default)' }, Vlo: { v: 0, l: 'V low limit (pu, 0=0.95 default)' },
       area: { v: 0, l: 'area (id)' }, zone: { v: 0, l: 'zone (id)' }, owner: { v: 0, l: 'owner (id)' } },
     terms: [] // dynamic — see getTerms(); tap count/spacing come from params
   },

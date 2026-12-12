@@ -6157,6 +6157,8 @@ function solvePF() {
   render();
 }
 
+// The blocks solvePowerFlow() accepts as a generator or slack bus.
+const PF_SOURCE_TYPES = new Set(['src', 'syncgen', 'gfm', 'gfl']);
 function runEMTLive() {
   if (typeof Worker === 'undefined') { runEMT(); return; } // no Worker support: synchronous fallback
   clearNotice(); // a new attempt supersedes the previous complaint
@@ -6178,7 +6180,17 @@ function runEMTLive() {
   const pfEl = document.getElementById('pfinit');
   if (pfEl && pfEl.checked) {
     const pr = solvePowerFlow();
-    if (pr.err || !pr.converged) { clearPowerFlowInit(); window.pfShow = false; }
+    if (pr.err || !pr.converged) {
+      clearPowerFlowInit(); window.pfShow = false;
+      // Say so: the run still goes ahead, but not from the operating point the
+      // checkbox promised. Silent when there is nothing to initialize (a
+      // DC-only circuit has no slack candidate), where a cold start is the
+      // only start there is.
+      if (S.blocks.some(b => PF_SOURCE_TYPES.has(b.type))) {
+        showWarn('Init from PF could not be applied, so this run starts cold. '
+          + (pr.err || 'The power flow did not converge.'));
+      }
+    }
     else { window.pfResult = pr; window.pfShow = true; }
   } else { clearPowerFlowInit(); }
 

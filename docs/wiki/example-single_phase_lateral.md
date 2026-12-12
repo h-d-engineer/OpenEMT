@@ -41,8 +41,8 @@ openemt query single_phase_lateral --block 16 --signal Vrms --tail   # about 235
 ## Notes
 
 - **No power flow here.** A positive-sequence power flow cannot represent an
-  unbalanced lateral, so it refuses any circuit with a tap. In the app, Run falls
-  back to a cold start; on the CLI, leave out `--pf`.
+  unbalanced lateral, so it refuses any circuit with a tap. The file is saved
+  with Init from PF off; on the CLI, leave out `--pf`.
 - Read per-phase values from a settled run over a **whole number of cycles**. A
   2.7-cycle window once made the tapped phase look like the highest of the three.
 

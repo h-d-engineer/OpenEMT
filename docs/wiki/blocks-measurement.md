@@ -39,8 +39,8 @@ metadata carried from PSS/E.
 | `taps` | # taps | 1 |
 | `len` | length | 50 |
 | `Vbase` | V base (0=slack) | 0 |
-| `Vhi` | V high limit (pu, 0=0.95 default) | 0 |
-| `Vlo` | V low limit (pu, 0=1.05 default) | 0 |
+| `Vhi` | V high limit (pu, 0=1.05 default) | 0 |
+| `Vlo` | V low limit (pu, 0=0.95 default) | 0 |
 | `area` | area (id) | 0 |
 | `zone` | zone (id) | 0 |
 | `owner` | owner (id) | 0 |

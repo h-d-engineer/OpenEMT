@@ -10,7 +10,7 @@
 //     uses (proves the API path reproduces the solver path)
 //   - by-block-ID query (V, I, P), error paths, programmatic build
 //   - CLI: catalog + pf --json
-//   - MCP server: 14 tools, run_power_flow converges
+//   - MCP server: 17 tools, run_power_flow converges
 //
 // Run: node api/test_api.js   (also wired into npm test after smoke_test.)
 

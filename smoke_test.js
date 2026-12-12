@@ -4894,6 +4894,27 @@ console.log('gfm status:', els_stubs.stat.textContent);
  const vOf=(r,id,ph)=>r.vp[r.probeMeta.findIndex(m=>m.id===id)][ph];
  const peak=r=>{let m=0;r.vp.forEach(p=>p.forEach(ph=>ph.forEach(v=>{if(Math.abs(v)>m)m=Math.abs(v);})));return m;};
 
+ // Every shipped example, power-flow side only. Two things drifted unnoticed
+ // before this existed: ieee9bus left Vbase at 0 on its 230 kV buses, so every
+ // label read about 13 pu against the 16.5 kV slack, and the two phase-tap
+ // cases shipped with "Init from PF" on although the power flow always refuses
+ // a tap. The band is wide on purpose: it catches a wrong BASE, not a tired bus.
+ {
+  const bad=[]; let nBus=0;
+  for(const f of fs.readdirSync('examples').filter(f=>f.endsWith('.json'))){
+   const name=f.slice(0,-5), s=loadEx(name), pf=solvePowerFlow({});
+   if(s.pfinit&&(pf.err||!pf.converged)) bad.push(name+': saved with Init from PF on, but '+(pf.err||'did not converge'));
+   if(pf.err) continue;
+   for(const b of pf.busBlocks.filter(b=>!b.dead)){
+    nBus++;
+    if(!(b.Vpu>0.85&&b.Vpu<1.15)) bad.push(name+' '+b.name+': '+b.Vpu.toFixed(3)+' pu');
+   }
+  }
+  const ok=!bad.length&&nBus>50;
+  console.log('example power flows:',nBus,'bus labels inside 0.85 to 1.15 pu, every Init-from-PF case solves',ok?'PASS':'FAIL '+bad.slice(0,8).join(' | '));
+  record('example:power-flow','every shipped example: saved Init from PF is solvable, bus labels read true per unit',ok);
+ }
+
  // ieee39bus: 147 blocks, the largest model here. The claim is that it stays
  // up: PF converges, and after PF init an undisturbed run holds every bus
  // inside a 0.9-1.1 pu band and every machine on nominal. The frequency check

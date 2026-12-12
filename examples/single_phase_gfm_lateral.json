@@ -6,7 +6,7 @@
   "dtUs": 50,
   "plotUs": 250,
   "nph": 3,
-  "pfinit": true
+  "pfinit": false
  },
  "blocks": [
   {
