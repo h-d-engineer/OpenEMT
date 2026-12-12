@@ -158,18 +158,25 @@ code from any of the projects below is included in this repository.
   the `DML_DC2_Central_UPS` PSCAD example described in PNNL report PNNL-38817
   (rebuilt on this project's block set, not converted from the PSCAD file).
 - `datacenter_simple.json`: rebuilt from the published figures and tables of the
-  PNNL-38817 alpha report (December 2025), not from the PSCAD file, which was not
-  used.
+  PNNL-38817 alpha report (December 2025) and checked against the beta report
+  (August 2026), not from the PSCAD file, which was not used.
   - **From the report:** the topology, 230 kV, SCR 6 and 3, X/R 10, the 80
     generators of 350 MVA fault level, the mid-line fault, the 450 Mvar bank, 1250
     and 1000 MVA, the 0.7 / 0.2 / 0.1 split between ITE, cooling and support, pf
     0.9, 480 V, unit sizes, unit counts, and a DC link at 1.6 times the AC voltage.
     The figure's chiller fraction (0.1) disagrees with its own unit counts (800
-    pumps, 67 fans, which need 0.8); the counts are used.
-  - **Assumed, because the report does not print them:** 34.5 kV in between,
+    pumps, 67 fans, which need 0.8); the counts are used, and the report's
+    centralized UPS model has the same counts with 0.8. The schematics and ratings
+    are the same in both releases.
+  - **Assumed, because neither release prints them:** 34.5 kV in between,
     transformer impedances (8%, 5.75%, 4%), cables at 1%, contactors at 0.5 pu and
     20 ms, 5-cycle clearing, rectifier gains, 20 ms of DC hold-up, and a 2% input
-    filter with its bleed resistor.
+    filter with its bleed resistor. The meter readings in the report's schematics do
+    not settle the impedances: no single set reproduces the voltage drop and the
+    losses in all three site models.
+  - **Not included from the beta:** the passive harmonic filters it adds at the site.
+    Their size is not printed and its schematic does not show them. Filters left
+    connected after the load trips would add to the overvoltage.
   - **Simplified:** the generator is an ideal source behind its fault impedance, so
     frequency does not move and the fixed grid load is left out; pump and fan drives
     are resistors, not diode rectifiers, so there are no harmonics; each power

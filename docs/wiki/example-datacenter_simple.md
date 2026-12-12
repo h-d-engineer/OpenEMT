@@ -46,7 +46,9 @@ transmission fault takes the whole site off, and what is left is an overvoltage.
 The voltages before, during and after the fault match an independent phasor
 calculation within 0.5%, guarded by `smoke_test.js` (`fixture:datacenter_simple` in
 [VALIDATION.md](../../VALIDATION.md)). It has **not** been compared with a run of
-PNNL's PSCAD model. The ratings are PNNL's, but transformer and cable impedances,
+PNNL's PSCAD model. The case follows the report's alpha release; the beta release
+(August 2026) keeps the same ratings and adds harmonic filters, without printing their
+size, so they are not modeled here. The ratings are PNNL's, but transformer and cable impedances,
 trip settings and control gains are assumptions, and the pump and fan drives are
 plain resistors. The full list is in
 [examples/README.md](../../examples/README.md#data-sources-and-attribution).

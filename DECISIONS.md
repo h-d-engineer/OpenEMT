@@ -4422,3 +4422,17 @@ The independent phasor check caught a wrong input, not a solver error: `xfmr3`
 leakage on a delta primary is per winding, so it needs 3x the wye-equivalent value.
 During-fault and post-fault voltages could not show it; the pre-fault ones did, so the
 smoke test checks all three. The convention is now in the wiki.
+
+## 2026-12-11: datacenter_simple checked against the PNNL beta report, model unchanged
+
+The beta release (August 2026) keeps the ratings, unit counts and schematics the case
+was built from, and still prints no transformer or cable impedances, contactor settings
+or rectifier gains. The assumptions therefore stay, labelled as assumptions. Its one
+change to this site, passive harmonic filters, is left out because no size is given.
+
+Fitting the impedances to the meter readings in the report's schematics was tried and
+rejected. Values fitted to the two UPS site models (8.5% per transformer) predicted a
+tenth of the voltage drop shown for this site (0.0011 against 0.0120 pu) and under a
+third of the real losses in all three, so the readings are not steady states of one set
+of impedances. The simulation and the phasor check agreed on the fitted values too:
+they share their inputs, so that agreement tests the solver and never the data.
