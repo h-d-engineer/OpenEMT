@@ -173,6 +173,12 @@ always line-to-line, whatever the circuit's PH/LL setting.
 vector group matters: ground-fault studies, zero-sequence isolation, harmonics
 ([ieee_harmonics_14bus](example-ieee_harmonics_14bus.md)).
 
+**Leakage of a delta primary is per winding.** `R` and `L` sit in the primary
+winding. For a `Dy` connection that winding sees line-to-line voltage, so enter three
+times the wye-equivalent value: `X = 3 · x% · V1² / S`. For `Yy` and `Yd` use
+`x% · V1² / S`. Getting this wrong leaves a transformer three times too stiff, with no
+error.
+
 **A delta with nothing grounded on its side floats.** If the delta winding's
 network has no other path to ground, the EMT matrix is singular even though the
 power flow solves ("PF converges but EMT says singular" is the signature). Add a

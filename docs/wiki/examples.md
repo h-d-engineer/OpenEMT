@@ -2,7 +2,7 @@
 
 [Wiki home](README.md)
 
-Eleven curated cases ship inside the app. Open one from **Examples…** in the
+Twelve curated cases ship inside the app. Open one from **Examples…** in the
 toolbar, from a link below, or from a terminal by name. Each file carries its own
 run settings (duration, time step, phase mode, voltage convention, Init from PF),
 so **Load** then **Run** gives the intended study. The one-line index with data
@@ -14,6 +14,7 @@ sources is [examples/README.md](../../examples/README.md).
 | [radial_feeder](example-radial_feeder.md) | [run](https://openemt.pro/?example=radial_feeder&pf=1&run=1) | EMT, 1-ph or 3-ph | The gentlest start: a feeder, three transformers, one breaker trip |
 | [central_ups](example-central_ups.md) | [run](https://openemt.pro/?example=central_ups&pf=1&run=1) | EMT, 3-ph only | A data-centre UPS riding through a utility trip |
 | [central_ups_sag](example-central_ups_sag.md) | [run](https://openemt.pro/?example=central_ups_sag&pf=1&run=1) | EMT, 3-ph only | The same UPS riding through a grid fault |
+| [datacenter_simple](example-datacenter_simple.md) | [run](https://openemt.pro/?example=datacenter_simple&run=1) | EMT, 3-ph only | A 1 GW site with no UPS that trips on a fault and leaves an overvoltage |
 | [single_phase_lateral](example-single_phase_lateral.md) | [run](https://openemt.pro/?example=single_phase_lateral&pf=1&run=1) | EMT, 3-ph only | A single-phase lateral and a fault on it |
 | [single_phase_gfm_lateral](example-single_phase_gfm_lateral.md) | [run](https://openemt.pro/?example=single_phase_gfm_lateral&pf=1&run=1) | EMT, 3-ph only | A single-phase inverter on one leg of a service |
 | [syncgen_droop](example-syncgen_droop.md) | [run](https://openemt.pro/?example=syncgen_droop&pf=1&run=1) | EMT, 3-ph only | Two synchronous machines sharing a load step |

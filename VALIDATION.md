@@ -183,6 +183,7 @@ steady state of the file; they guard wiring typos and cross-block regressions.
 | `fixture:pq_piline` | `tests/fixtures/pq_piline.json` | PI line into PQ load sag |
 | `fixture:central_ups` | `examples/central_ups.json` | UPS trip blackout + 360 V battery catch + IT ride-through |
 | `fixture:central_ups_sag` | `examples/central_ups_sag.json` | sag ~24% retained + DC handoff + IT >95% (case-study numbers) |
+| `fixture:datacenter_simple` | `examples/datacenter_simple.json` | 230 kV, 480 V and ITE voltages before, during and after the fault within 0.5% of an independent phasor solve; all four contactors trip on undervoltage; DC links hold 384 V, then discharge; over a sweep of sag depths, no DC link survives behind an open contactor |
 
 | `example:power-flow` | every file in `examples/` | a case saved with Init from PF on must actually solve; every energized bus label reads 0.85 to 1.15 pu (catches a wrong voltage base) |
 | `example:ieee39bus` | `examples/ieee39bus.json` | 147-block system: PF converges, all 39 buses inside 0.9 to 1.1 pu, all 10 machines on nominal after an undisturbed PF-initialized run |

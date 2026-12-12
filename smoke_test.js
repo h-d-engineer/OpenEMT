@@ -4848,6 +4848,59 @@ console.log('gfm status:', els_stubs.stat.textContent);
   c81U==='81U'&&c27==='27'&&cNone===null);
 }
 
+// ---- cryptomining data center (examples/datacenter_simple.json, after PNNL's
+// DML_DC1_Simple): 1000 MVA site on 230 kV, SCR 6 falling to 3 when the faulted
+// line is cleared, 450 Mvar bank. References are independent of this solver:
+// pre-fault from a phasor fixed-point solve of the same network in per unit
+// (constant-power ITE), during and after the fault from the closed forms below.
+// A delta primary's leakage is entered per WINDING (3x the wye-equivalent);
+// getting that wrong moves only the pre-fault voltages, which is why they are
+// checked. All four contactors must open on 27 and the bank then lifts the bus.
+{
+ const ex=JSON.parse(fs.readFileSync('examples/datacenter_simple.json','utf8'));
+ S.blocks.length=0; S.wires.length=0; S.vconv=ex.vconv||'ph';
+ S.blocks.push(...ex.blocks); S.wires.push(...ex.wires);
+ const r=simulate(3,ex.sim.duration,null,ex.sim.dtUs,ex.sim.plotUs);
+ if(r.err){ console.log('datacenter_simple error:', r.err); record('fixture:datacenter_simple','1 GW site: fault, load loss, overvoltage vs independent phasors',false); }
+ else {
+  const bus=n=>ex.blocks.find(b=>b.type==='bus'&&b.params.name===n).id;
+  // three-phase RMS over 3 whole cycles ending at `end`
+  const pu=(name,end,ncyc,base)=>{const p=r.vp[r.probeMeta.findIndex(m=>m.id===bus(name))];let s=0,n=0;
+   for(let i=0;i<r.t.length;i++)if(r.t[i]>=end-ncyc*1000/60&&r.t[i]<end)for(let k=0;k<3;k++){s+=p[k][i]**2;n++;}
+   return Math.sqrt(s/n)/base;};
+  const hv=230e3/Math.sqrt(3), lv=480/Math.sqrt(3);
+  // closed forms, 1000 MVA base, every network impedance at X/R 10
+  const zu=[1/Math.sqrt(101),10/Math.sqrt(101)], zg=1/28, z3=1/3, za=z3-zg, zb=1/(1/(1/6-zg)-1/za), Yc=0.45;
+  const post=1/Math.hypot(1-z3*zu[1]*Yc, z3*zu[0]*Yc);
+  // fault at mid-line: two-node solve with the bank as j*Yc at the site bus
+  const C=(re,im)=>({re,im}), mul=(a,b)=>C(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re), sub=(a,b)=>C(a.re-b.re,a.im-b.im), abs=a=>Math.hypot(a.re,a.im);
+  const y=z=>C(zu[0]/z,-zu[1]/z), add=(...a)=>a.reduce((s,x)=>C(s.re+x.re,s.im+x.im),C(0,0));
+  const Yss=add(y(zg),y(za),y(zb/2)), Yrr=add(y(za),y(zb/2),C(0,Yc)), Ysr=y(za);
+  const fault=abs(mul(Ysr,y(zg)))/abs(sub(mul(Yss,Yrr),mul(Ysr,Ysr)));
+  const got=[pu('PCC 230 kV',590,3,hv),pu('480 V',590,3,lv),pu('ITE 240 V L-N',590,3,240),pu('PCC 230 kV',683,1,hv),pu('PCC 230 kV',1000,3,hv)];
+  const ref=[1.0170,0.9980,0.9847,fault,post];
+  const okV=got.every((g,i)=>Math.abs(g/ref[i]-1)<0.005);
+  const trips=r.curMeta.filter(m=>m.kind==='gtrip').map(m=>m.cause), okT=trips.length===4&&trips.every(c=>c==='27');
+  const dc=r.probeMeta.map((m,i)=>m.dc?r.vp[i][0]:null).filter(Boolean), at=(v,ms)=>v[r.t.findIndex(t=>t>=ms)];
+  const okD=dc.length===3&&dc.every(v=>Math.abs(at(v,590)-384)<2&&v[v.length-1]<2);
+  console.log('datacenter_simple: pcc/480/ITE pre, fault, post =',got.map(x=>x.toFixed(4)).join(' '),'pu; independent',ref.map(x=>x.toFixed(4)).join(' '),'(0.5%)',okV?'PASS':'FAIL',
+   '; contactors',trips.join(','),okT?'PASS':'FAIL','; DC links 384 V then lost',okD?'PASS':'FAIL');
+  // A contactor must never leave the rectifiers feeding themselves: sweep the sag
+  // depth; whenever the ITE contactor (#37) opened, its DC links must be dead.
+  const iteRelay=ex.blocks.filter(b=>b.type==='gtrip').pop().id, sweep=[];
+  for(const Rf of [3,5,8]){
+   S.blocks.find(b=>b.type==='fault').params.Rf=Rf;
+   const q=simulate(3,ex.sim.duration,null,ex.sim.dtUs,ex.sim.plotUs);
+   const open=q.curMeta.find(m=>m.id===iteRelay).cause!=null;
+   const v=q.probeMeta.map((m,i)=>m.dc?q.vp[i][0][q.t.length-1]:null).filter(x=>x!=null);
+   sweep.push({Rf,open,ok:v.every(x=>open?x<5:Math.abs(x-384)<4)});
+  }
+  const okS=sweep.every(x=>x.ok)&&sweep.some(x=>x.open)&&sweep.some(x=>!x.open);
+  console.log('datacenter_simple: no phantom supply behind an open contactor:',sweep.map(x=>x.Rf+' ohm '+(x.open?'opens':'rides')).join(', '),okS?'PASS':'FAIL');
+  record('fixture:datacenter_simple','1 GW site: fault, load loss, overvoltage vs independent phasors; no phantom supply',okV&&okT&&okD&&okS);
+ }
+}
+
 // ---- shipped-example sweep: the four examples/ files with no other guard.
 // showcase, central_ups(_sag), syncgen_droop, ieee9bus and the two load-flow
 // imports are asserted elsewhere in this file; these four were verified by

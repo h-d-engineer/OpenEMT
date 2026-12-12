@@ -4395,3 +4395,30 @@ Only generic desktop conventions are used (plain tabs over labelled groups of
 buttons, a tree, resizable panes), with no product's artwork, wording or name, as
 for the skin itself. Graph frames placed on the sheet are a later step (IDEAS.md):
 they would have to zoom, save and undo with the circuit, which docked graphs do not.
+
+## 2026-12-11: datacenter_simple rebuilt from PNNL's published figures, assumptions listed
+
+`examples/datacenter_simple.json` follows `DML_DC1_Simple` using only the report's
+text, tables and figures (the PSCAD file was not used). The report prints the ratings,
+unit counts and grid strength but not impedances, trip settings or gains, so those are
+assumptions and are listed as such in `examples/README.md` instead of being presented
+as PNNL data. Pump and fan drives are resistors behind contactors, as in `central_ups`,
+because there is no diode rectifier block; adding one is a separate decision.
+
+The power supplies needed a small input filter. Three single-phase PFC blocks are
+current sources, and feeding them through inductance alone leaves nothing at the node
+to damp step-to-step ringing: the 480 V bus ran away, sooner at 10 us than at 50 us. A
+2% series RC, which real supplies have, fixes it, and the result is then the same at
+50, 20 and 10 us and for 0.5 to 2% of filter.
+
+Contactors drop out at 0.5 pu, the level at which the PFC block shuts itself off. At
+0.7 pu a contactor could open with the rectifiers still running, and a single-phase PFC
+left alone with its filter capacitor then kept its own dead bus alive (1.7 kV on the bus
+and 384 V on the DC link with the breaker open), the phantom-voltage class seen before
+with constant-power loads. The smoke test re-runs the case with a shallower fault to
+hold this. The block itself is unchanged; see IDEAS.md.
+
+The independent phasor check caught a wrong input, not a solver error: `xfmr3`
+leakage on a delta primary is per winding, so it needs 3x the wye-equivalent value.
+During-fault and post-fault voltages could not show it; the pre-fault ones did, so the
+smoke test checks all three. The convention is now in the wiki.

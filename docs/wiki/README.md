@@ -58,6 +58,7 @@ interface, and what every shipped example demonstrates.
 [radial_feeder](example-radial_feeder.md) ·
 [central_ups](example-central_ups.md) ·
 [central_ups_sag](example-central_ups_sag.md) ·
+[datacenter_simple](example-datacenter_simple.md) ·
 [single_phase_lateral](example-single_phase_lateral.md) ·
 [single_phase_gfm_lateral](example-single_phase_gfm_lateral.md) ·
 [syncgen_droop](example-syncgen_droop.md) ·
