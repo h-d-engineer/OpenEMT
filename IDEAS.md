@@ -485,6 +485,12 @@ demo is a better first impression; fix where its output lands), and anything
 touching the solver (every item here lives in `src/ui.js` and `src/shell.html`,
 so the API and MCP frontends are unaffected).
 
+**Graph frames on the sheet (docked layout, stage 2).** Stage 1 (2026-12-11) docks
+the graphs below or beside the sheet. The next step is frames placed on the
+schematic itself, next to what they measure. They need a position in world
+coordinates that pans and zooms with the circuit, a place in the saved file that
+older versions ignore, undo, and a redraw cheap enough to keep panning smooth.
+
 ## Shipped examples
 
 - ~~**`ieee_harmonics_14bus.json` power-flows but its EMT run is singular.**~~

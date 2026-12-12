@@ -123,6 +123,7 @@ out = (shell
        .replace('/*__BLOCKS_JS__*/', blocks_js)
        .replace('/*__SOLVER_JS__*/', solver_js)
        .replace('/*__IMPORT_JS__*/', import_js)
+       .replace('/*__DOCK_JS__*/', (src / 'dock.js').read_text(encoding='utf-8'))
        .replace('/*__UI_JS__*/', (src / 'ui.js').read_text(encoding='utf-8'))
        .replace('/*__EXAMPLES_JSON__*/', examples_json)
        .replace('/*__VALIDATION_TIERS__*/', tiers_json)

@@ -453,6 +453,130 @@ html[data-skin=classic] .emt .libitems{gap:1px;margin-top:2px}
 html[data-skin=classic] .emt .palitem{border-color:transparent;padding:1px 4px;font-size:11.5px}
 html[data-skin=classic] .emt .palitem:hover{background:#e3eefb;border-color:#9bbde6}
 html[data-skin=classic] .emt .sci summary,html[data-skin=classic] .emt .sci summary::before{color:#000000}
+/* ---- Docked layout (dock.js, DECISIONS.md 2026-12-11). Everything is behind
+   html.dock, which only a skin with dock:true on a large enough window sets, so
+   the page layout above is untouched. Colours come from the skin's tokens. The
+   panes are the existing elements, placed on a grid; only their own content
+   scrolls. Sizes are --dk-* lengths so a splitter drag is one property, and
+   every one is capped so no drag can push the sheet off the window. */
+#ribbon,#casetree,#propdock,#msgpane,#statusbar,.dksplit{display:none}
+html.dock,html.dock body{height:100%;overflow:hidden}
+html.dock body{padding:0;display:block}
+html.dock .emt{max-width:none;height:100%;display:flex;flex-direction:column;overflow:hidden;
+  --c-tree:min(var(--dk-tree,216px),28vw);--c-prop:min(var(--dk-prop,310px),34vw)}
+html.dock .emt>*{flex:none}
+html.dock .emt>:is(.pal,.notice,.foot){display:none}
+html.dock .emt .statusrow{margin:0;padding:4px 8px}
+html.dock .emt .sub{max-width:none;margin:0;padding:0 8px 6px}
+html.dock .emt .findbox{margin-left:auto}
+html.dock .emt .main{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+/* tabs */
+html.dock #ribbon{display:block;background:var(--sfc1);border-bottom:1px solid var(--bds)}
+html.dock .rb-tabs{display:flex;align-items:flex-end;gap:1px;padding:0 8px;border-bottom:1px solid var(--bd)}
+html.dock #ribbon .rb-tab{border:1px solid transparent;border-bottom:none;background:none;color:var(--tx);
+  font:inherit;padding:5px 14px;cursor:pointer;margin-bottom:-1px}
+html.dock #ribbon .rb-tab:hover{background:var(--sfc)}
+html.dock #ribbon .rb-tab.on{background:var(--sfc);border-color:var(--bd);font-weight:700}
+html.dock .rb-pin{display:flex;gap:4px;padding:3px 0;align-self:center}
+html.dock .rb-panel{display:none;background:var(--sfc);height:82px;overflow-x:auto;overflow-y:hidden;padding:0 4px;box-sizing:border-box}
+html.dock .rb-panel.on{display:flex}
+html.dock .rb-group{flex:none;display:flex;flex-direction:column;border-right:1px solid var(--bd);padding:4px 8px 2px}
+html.dock .rb-items{flex:1;display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,26px);align-content:center;gap:4px}
+html.dock .rb-slot{display:flex;align-items:center}
+html.dock .rb-slot>:is(button,select){flex:1;height:100%;min-width:0}
+html.dock .rb-name{font-size:10.5px;color:var(--tx3);text-align:center;line-height:14px}
+html.dock #ribbon :is(.rb-items,.rb-pin) button{font:inherit;padding:4px 9px;color:var(--tx);background:var(--sfc1);
+  border:1px solid var(--bd);border-radius:2px;cursor:pointer;white-space:nowrap}
+html.dock #ribbon :is(.rb-items,.rb-pin) button:hover:not(:disabled){border-color:var(--acc)}
+html.dock #ribbon button:disabled{opacity:.45;cursor:default}
+html.dock #ribbon :is(.rb-items,.rb-pin) button.on{background:var(--accf);color:var(--acct);border-color:var(--accf)}
+html.dock #ribbon select,html.dock #ribbon input{font:inherit}
+html.dock .rb-items .mode{white-space:nowrap;margin:0 4px;flex:1}
+html.dock .rb-items .mode>label:first-child{flex:1}
+html.dock .rb-parts{flex:1;display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,18px);gap:1px 2px}
+html.dock #ribbon .rb-parts .palitem{width:auto;min-width:88px;height:18px;padding:0 4px;gap:4px;font-size:11px}
+html.dock .rb-parts .palthumb{width:24px;height:15px}
+/* workspace: the tree and the properties run the full height, the graphs sit
+   under the sheet (or beside it). enterDock() moves #plotdock into .cnvwrap and
+   the two property panels into #propdock, so this is one grid. */
+html.dock .emt .cnvwrap{flex:1 1 0;min-height:0;min-width:0;display:grid;
+  --r-plot:clamp(120px,var(--dk-ploth,32vh),60vh);--c-plot:clamp(260px,var(--dk-plotw,34vw),50vw);
+  grid-template-columns:var(--c-tree) 5px minmax(0,1fr) 5px var(--c-prop);
+  grid-template-rows:minmax(0,1fr) 5px minmax(0,var(--r-plot));
+  grid-template-areas:"tree s1 sheet s2 prop" "tree s1 sp s2 prop" "tree s1 plots s2 prop"}
+html.dock.dk-side .emt .cnvwrap{
+  grid-template-columns:var(--c-tree) 5px minmax(0,1fr) 5px minmax(0,var(--c-plot)) 5px var(--c-prop);
+  grid-template-rows:minmax(0,1fr);grid-template-areas:"tree s1 sheet sp plots s2 prop"}
+html.dock #propdock{grid-area:prop;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--sfc)}
+html.dock.dk-notree .emt{--c-tree:0px}
+html.dock .emt.hideparam.hidesci{--c-prop:0px}
+html.dock #casetree{display:block;grid-area:tree;overflow:auto;background:var(--sfc);min-width:0}
+html.dock.dk-notree :is(#casetree,.dksplit[data-split=tree]){display:none}
+/* Absolute inside its own grid area: as a grid item the SVG's intrinsic size
+   would feed back into the row heights it is supposed to be filling. */
+html.dock .emt #cnv{grid-area:sheet;position:absolute;inset:0;height:100%!important;border-width:0;border-radius:0;box-sizing:border-box}
+html.dock .emt .zoomctl{grid-area:sheet}
+html.dock .emt .cnvgrip,html.dock .emt .library{display:none}
+html.dock .emt :is(.props,.sci-rail){position:relative;inset:auto;left:auto;right:auto;top:auto;bottom:auto;width:auto;
+  border:none;border-radius:0;box-shadow:none;padding:0 8px 8px;min-width:0;min-height:0;z-index:auto;flex:1 1 0}
+html.dock .emt .props{display:block}
+html.dock .emt .sci-rail{border-top:1px solid var(--bds)}
+html.dock .emt.hideparam .props{display:none}
+html.dock .emt.hideparam.hidesci :is(#propdock,.dksplit[data-split=prop]){display:none}
+html.dock .emt .props::before{content:'Properties'}
+html.dock .emt .sci-rail::before{content:'Description and equations'}
+html.dock .emt .props:empty::after{content:'Select a block to edit its parameters.';color:var(--tx3);font-size:11px}
+html.dock .emt .dk-hd,html.dock .emt :is(.props,.sci-rail)::before{display:flex;align-items:center;gap:4px;position:sticky;top:0;z-index:2;
+  background:var(--sfc1);border-bottom:1px solid var(--bd);padding:3px 8px;font-weight:700;font-size:11px;color:var(--tx)}
+html.dock .emt :is(.props,.sci-rail)::before{margin:0 -8px 6px}
+html.dock .emt .props .pr{display:flex;justify-content:space-between;margin:0;padding:1px 0;border-bottom:1px solid var(--bd)}
+html.dock .emt .props .pr label{min-width:0}
+html.dock .emt .props input{width:104px;height:22px;flex:none;box-sizing:border-box}
+/* tree */
+html.dock #casetree details>summary{cursor:pointer;padding:2px 6px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.dock #casetree .tr-kids{padding-left:12px}
+html.dock #casetree details details>summary{font-weight:400}
+html.dock #casetree button{display:block;width:100%;text-align:left;font:inherit;color:var(--tx);background:none;border:none;
+  padding:1px 6px 1px 14px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.dock #casetree button:hover{background:var(--sfc1)}
+html.dock #casetree button.on{background:var(--accf);color:var(--acct)}
+html.dock #casetree .fdim{color:var(--tx3)}
+html.dock #casetree button.on .fdim{color:inherit}
+html.dock #casetree .hint{padding:0 6px 4px 14px;margin:0}
+/* graphs */
+html.dock #plotdock{grid-area:plots;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--sfc1)}
+html.dock .emt .plotstoolbar{margin:0!important;padding:3px 8px;border-bottom:1px solid var(--bd)}
+html.dock #plots{flex:1;min-height:0;overflow:auto;padding:4px;display:grid;gap:4px;align-content:start;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))}
+html.dock .emt .chartcard{margin:0;padding:4px 8px 8px;min-width:0}
+html.dock .emt .addplot{margin:0;justify-self:start;grid-column:1/-1}
+html.dock .emt .chartcard:first-child:nth-last-child(2){grid-column:1/-1} /* the only graph */
+/* messages and status bar */
+html.dock #msgpane{display:flex;flex-direction:column;background:var(--sfc);height:clamp(60px,var(--dk-msg,92px),40vh)}
+html.dock.dk-nomsg :is(#msgpane,.dksplit[data-split=msg]){display:none}
+html.dock .emt .dk-hd button{font:inherit;font-weight:400;color:var(--tx);background:none;border:1px solid var(--bd);border-radius:2px;padding:0 7px;cursor:pointer}
+html.dock #msglist{flex:1;min-height:0;overflow:auto;padding:2px 8px;user-select:text}
+html.dock .msg{display:flex;gap:10px;font-size:11.5px;line-height:1.5}
+html.dock .msg-t{color:var(--tx3);flex:none;font-variant-numeric:tabular-nums}
+html.dock .msg-l{flex:none;width:52px}
+html.dock .msg.err{color:var(--err);background:var(--errbg)}
+html.dock .msg.warn{color:var(--warn);background:var(--warnbg)}
+html.dock .msg:is(.err,.warn) :is(.msg-t,.msg-l){color:inherit;font-weight:700}
+html.dock .msg button{font:inherit;color:inherit;background:none;border:none;padding:0;text-decoration:underline;cursor:pointer}
+html.dock #statusbar{display:flex;gap:12px;align-items:center;padding:2px 8px;background:var(--sfc1);border-top:1px solid var(--bds);font-size:11.5px}
+html.dock #dockstat{flex:1;min-width:0;display:flex}
+html.dock #dockstat .statusline{color:var(--tx2)}
+html.dock #dockcount{flex:none;color:var(--tx3)}
+/* splitters */
+html.dock .dksplit{display:block;background:var(--sfc1);touch-action:none;flex:none}
+html.dock .dksplit:hover{background:var(--acc)}
+html.dock .dksplit.v{cursor:ew-resize;border:solid var(--bd);border-width:0 1px}
+html.dock .dksplit[data-split=tree]{grid-area:s1}
+html.dock .dksplit[data-split=prop]{grid-area:s2}
+html.dock .dksplit:is(.h,.p){cursor:ns-resize;border:solid var(--bd);border-width:1px 0}
+html.dock .dksplit.h{height:3px}
+html.dock .dksplit.p{grid-area:sp}
+html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
 </style>
 </head>
 <body>
@@ -489,6 +613,8 @@ html[data-skin=classic] .emt .sci summary,html[data-skin=classic] .emt .sci summ
   <button onclick="clearNotice(true)" title="Dismiss">Dismiss</button>
 </div>
 
+<!-- Docked layout only (dock.js): tabs that borrow the toolbar's controls. -->
+<div id="ribbon"></div>
 <div class="pal">
   <!-- Narrow screens show only Library, Examples, Power flow and Run; this
        reveals the rest. Hidden on desktop, where everything already fits. -->
@@ -500,24 +626,24 @@ html[data-skin=classic] .emt .sci summary,html[data-skin=classic] .emt .sci summ
   <div class="tcl tcl-edit"><span class="tcl-l">Edit</span>
     <button id="undobtn" onclick="undo()" disabled title="Undo (Ctrl+Z)">&#8630; Undo</button>
     <button id="redobtn" onclick="redo()" disabled title="Redo (Ctrl+Y / Ctrl+Shift+Z)">&#8631; Redo</button>
-    <button onclick="delSelected()">Delete</button>
-    <button onclick="clearAll()">Clear</button>
-    <button onclick="autoLayout()" title="Arrange the circuit automatically (best fit). Ctrl+Z undoes it.">Layout</button>
+    <button id="delbtn" onclick="delSelected()">Delete</button>
+    <button id="clearbtn" onclick="clearAll()">Clear</button>
+    <button id="layoutbtn" onclick="autoLayout()" title="Arrange the circuit automatically (best fit). Ctrl+Z undoes it.">Layout</button>
     <button id="widebtn" onclick="toggleWide()" title="Fill the available screen width (for wide monitors).">&#x2194; Wide</button>
     <button id="parambtn" onclick="toggleParams()" title="Show/hide the parameter panel that appears when a block is selected. Off keeps the canvas unobstructed while navigating and rearranging.">&#9881; Params</button>
     <button id="scibtn" onclick="toggleScience()" title="Show/hide the physics/equations panel that appears when a block is selected. Off keeps the canvas unobstructed while navigating and rearranging.">&#9883; Science</button>
   </div>
   <div class="tcl tcl-file"><span class="tcl-l">File</span>
-    <button class="filemore" onclick="saveCircuit()">Save</button>
+    <button id="savebtn" class="filemore" onclick="saveCircuit()">Save</button>
     <select id="examplesel" onchange="loadExampleByName(this.value);this.selectedIndex=0"
       title="Open a shipped example circuit. Nothing to download: they are built into this file.">
       <option value="">Examples&#8230;</option>
     </select>
-    <button class="filemore" onclick="copyCaseLink()" title="Copy a shareable link to this case. Shipped examples only: an arbitrary circuit does not fit in a URL, so use Save for those.">&#128279; Link</button>
-    <button class="filemore" onclick="document.getElementById('loadfile').click()">Load</button>
+    <button id="linkbtn" class="filemore" onclick="copyCaseLink()" title="Copy a shareable link to this case. Shipped examples only: an arbitrary circuit does not fit in a URL, so use Save for those.">&#128279; Link</button>
+    <button id="loadbtn" class="filemore" onclick="document.getElementById('loadfile').click()">Load</button>
     <input type="file" id="loadfile" accept=".json,application/json" style="display:none"
       onchange="if(this.files[0])loadCircuit(this.files[0]);this.value=''">
-    <button class="filemore" onclick="document.getElementById('importfile').click()" title="Import a PSS/E RAW case (.raw) and convert it to an OpenEMT circuit. Generators become synchronous machines with generic placeholder dynamics.">Import</button>
+    <button id="importbtn" class="filemore" onclick="document.getElementById('importfile').click()" title="Import a PSS/E RAW case (.raw) and convert it to an OpenEMT circuit. Generators become synchronous machines with generic placeholder dynamics.">Import</button>
     <input type="file" id="importfile" accept=".raw,.RAW" style="display:none"
       onchange="if(this.files[0])importCircuit(this.files[0]);this.value=''">
   </div>
@@ -593,10 +719,16 @@ html[data-skin=classic] .emt .sci summary,html[data-skin=classic] .emt .sci summ
     <label>Skin</label>
     <select id="skinsel" style="height:26px" onchange="applySkin(this.value, true)"></select>
   </span>
+  <span class="mode" id="dockrow" title="Arrange the window as a workbench: tabs, case tree, sheet, properties, graphs and messages in docked panes. Needs a window at least 1000 px wide.">
+    <label><input type="checkbox" id="docktoggle" onchange="setDockPrefOn(this.checked)"> Docked layout</label>
+  </span>
 </div>
 
 <div class="main">
 <div class="cnvwrap">
+  <!-- casetree and the dksplit bars belong to the docked layout (dock.js) -->
+  <div id="casetree"></div>
+  <div class="dksplit v" data-split="tree" data-pane="casetree" title="Drag to resize; double-click to reset"></div>
   <svg id="cnv" viewBox="0 0 680 340" xmlns="http://www.w3.org/2000/svg"></svg>
   <div class="zoomctl">
     <button onclick="zoomBy(1.3)" title="Zoom in">+</button>
@@ -607,9 +739,13 @@ html[data-skin=classic] .emt .sci summary,html[data-skin=classic] .emt .sci summ
   <div class="props" id="params"></div>
   <div class="sci-rail" id="science"></div>
   <div class="library" id="library"></div>
+  <div class="dksplit p" data-split="plot" data-pane="plotdock" title="Drag to resize; double-click to reset"></div>
+  <div class="dksplit v" data-split="prop" data-pane="propdock" title="Drag to resize; double-click to reset"></div>
+  <div id="propdock"></div>
   <div class="cnvgrip" id="cnvgrip" title="Drag to make the canvas taller or shorter (double-click to reset)"></div>
 </div>
 
+<div id="plotdock">
 <div class="st2 plotstoolbar" style="margin-top:8px">
   <!-- One line, not two. The old sentence spelled out every zoom gesture and
        wrapped to a second row directly above the plots, costing ~20px at the
@@ -630,6 +766,14 @@ html[data-skin=classic] .emt .sci summary,html[data-skin=classic] .emt .sci summ
 </div>
 <div id="plots"></div>
 </div>
+</div>
+
+<div class="dksplit h" data-split="msg" data-pane="msgpane" title="Drag to resize; double-click to reset"></div>
+<div id="msgpane">
+  <div class="dk-hd">Messages<span class="flexpad"></span><button type="button" onclick="clearMessages()">Clear</button><button type="button" onclick="dockToggle('msg')">Hide</button></div>
+  <div id="msglist" role="log" aria-label="Messages"></div>
+</div>
+<div id="statusbar"><span id="dockstat"></span><span id="dockcount"></span></div>
 
 <div id="picker" class="picker" style="display:none"></div>
 <div id="layoutdlg" class="layoutdialog" style="display:none">
@@ -655,7 +799,7 @@ html[data-skin=classic] .emt .sci summary,html[data-skin=classic] .emt .sci summ
     <button class="primary" onclick="applyLayout()">Apply</button>
   </div>
 </div>
-<div class="hint" style="margin-top:6px">Breakers switch by conductance change with LU refactorization at events; opening clears at the first current zero after t open, per pole. 3-ph mode solves balanced uncoupled phases with 120° shifted sources. See SPEC.md for the physics and roadmap.</div>
+<div class="hint foot" style="margin-top:6px">Breakers switch by conductance change with LU refactorization at events; opening clears at the first current zero after t open, per pole. 3-ph mode solves balanced uncoupled phases with 120° shifted sources. See SPEC.md for the physics and roadmap.</div>
 </div>
 
 <script>
@@ -7922,6 +8066,354 @@ const VALIDATION_TIERS = {"batt":"Medium","brk":"High","bus":"Low","cap":"Low","
 const VALIDATION_XCHECK = {"rlc":{"case":"rl_series_divider","tool":"PSCAD 5.1 Free Edition"},"src":{"case":"rl_series_divider","tool":"PSCAD 5.1 Free Edition"}};
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Hiva Nasiri. Commercial licensing: see LICENSING.md
+// dock.js: the docked workbench layout (DECISIONS.md 2026-12-11).
+//
+// The default page is a document: toolbar, canvas, then plots, scrolling. A
+// skin whose SKINS entry says dock:true gets a workbench instead: tabbed
+// toolbar on top, case tree on the left, sheet in the middle, properties on the
+// right, graphs and messages docked, nothing scrolling but the panes.
+//
+// There is ONE set of controls. Entering the layout MOVES the existing toolbar
+// controls into the tabs and leaving puts them back where they were, so a
+// control can never exist twice, disagree with itself, or be wired up
+// differently in the two layouts. The panes are the same #params, #science and
+// #plots elements, placed by CSS under html.dock. Nothing here touches the
+// circuit, the solver or the results.
+//
+// Generic desktop-tool conventions only: plain tabs over labelled groups of
+// plain buttons, a tree, docked panes. No product's artwork, wording or name
+// (TRADEMARK.md).
+//
+// Loaded BEFORE ui.js and only defines things; ui.js calls initDock() at boot.
+
+// Below this the panes would leave no usable sheet, so the page layout is kept.
+const DOCK_QUERY = '(min-width:1000px) and (min-height:540px)';
+
+// The tabs, as data. An item is either the CSS selector of an existing control
+// to move in ('^sel' moves the whole .mode label around it) or a new button
+// [label, js, title] for an action that so far only had a key or a mouse path.
+// smoke_test.js checks that every selector exists in shell.html and that no
+// toolbar control is left unreachable in this layout (DOCK_OMIT lists the ones
+// left out on purpose).
+const DOCK_TABS = [
+  { id: 'home', label: 'Home', groups: [
+    ['Case', ['#examplesel', '#loadbtn', '#importbtn', '#savebtn', '#linkbtn']],
+    ['History', ['#undobtn', '#redobtn']],
+    ['Edit', [
+      ['Cut', 'copySelection(true)', 'Cut the selected blocks (Ctrl+X)'],
+      ['Copy', 'copySelection(false)', 'Copy the selected blocks (Ctrl+C)'],
+      ['Paste', 'pasteClipboard()', 'Paste, keeping the wiring between copied blocks (Ctrl+V)'],
+      ['Duplicate', 'duplicateSelection()', 'Duplicate the selection in place (Ctrl+D)'],
+      ['Rotate', 'rotateSelected()', 'Rotate the selection 90 degrees clockwise (R)'],
+      '#delbtn', '#clearbtn']],
+    ['Sheet', ['#layoutbtn', ['Fit', 'fitView()', 'Zoom to show the whole circuit']]]
+  ] },
+  { id: 'parts', label: 'Components', parts: true, groups: [] },
+  { id: 'sim', label: 'Simulation', groups: [
+    ['Circuit', ['^#phmode', '^#vconv']],
+    ['Run time', ['^#duration', '^#dtus', '^#plotus']],
+    ['Power flow', ['#pfbtn', '^#pfinit']]
+  ] },
+  { id: 'view', label: 'View', groups: [
+    ['Panes', [
+      ['Case tree', 'dockToggle("tree")', 'Show or hide the case tree on the left', 'dkbtn-tree'],
+      '#parambtn', '#scibtn',
+      ['Messages', 'dockToggle("msg")', 'Show or hide the message pane at the bottom', 'dkbtn-msg']]],
+    ['Graphs', [
+      ['Below sheet', 'dockPlots("below")', 'Dock the graphs under the sheet', 'dkbtn-below'],
+      ['Beside sheet', 'dockPlots("side")', 'Dock the graphs to the right of the sheet', 'dkbtn-side'],
+      ['Add graph', 'addPlot()', 'Add an empty graph, then choose its signals']]],
+    ['Sheet', ['^#flowtoggle', ['Fullscreen', 'toggleFullscreen()', 'Show only the sheet and its panes (Esc to leave)']]],
+    ['Appearance', ['^#skinsel', '^#docktoggle']]
+  ] }
+];
+// Pinned to the right end of the tab row: the primary verb is never a tab away.
+const DOCK_PINNED = ['#runbtn', '#stopbtn'];
+// Toolbar controls with nothing to do in this layout: the Components tab
+// replaces the Library drawer, the window is always full width, the gear's
+// contents are in the tabs, and More only exists on narrow screens.
+const DOCK_OMIT = ['morebtn', 'libbtn', 'widebtn', 'simadvbtn', 'loadfile', 'importfile'];
+
+let dockOn = false;
+let dockMoved = [];       // [element, placeholder comment], in move order
+let dockMQ = null, dockRO = null;
+let dockTab = 'home';
+let treeSig = null;       // what the tree was last built from
+const treeOpen = { case: true, results: true, examples: false }; // remembered across rebuilds
+
+function dockPref(key, dflt) {
+  try { const v = localStorage.getItem('emt_dk_' + key); return v == null ? dflt : v; } catch (e) { return dflt; }
+}
+function setDockPref(key, v) {
+  try { if (v == null) localStorage.removeItem('emt_dk_' + key); else localStorage.setItem('emt_dk_' + key, String(v)); }
+  catch (e) { /* private mode: session only */ }
+}
+
+// ---- entering and leaving ----
+function dockWanted() { return !!SKIN.dock && dockPref('on', '1') !== '0' && !!dockMQ && dockMQ.matches; }
+// Called at boot, on a skin change, on the Docked layout checkbox, and when the
+// window crosses DOCK_QUERY.
+function syncDock() {
+  const want = dockWanted(), was = dockOn;
+  // Rebuild when already on: a skin change redraws the component thumbnails.
+  if (dockOn) leaveDock();
+  if (want) enterDock();
+  const row = document.getElementById('dockrow'), box = document.getElementById('docktoggle');
+  if (row) row.style.display = SKIN.dock ? '' : 'none'; // meaningless for a skin without the layout
+  if (box) box.checked = dockPref('on', '1') !== '0';
+  // The sheet has just changed shape completely, so the old camera would crop
+  // the circuit: frame it again. Not at boot, where there is nothing loaded.
+  if (was !== dockOn && S.plots) { syncCanvasHeight(); fitView(); drawAllPlots(); }
+}
+function setDockPrefOn(on) { setDockPref('on', on ? '1' : '0'); syncDock(); }
+
+function dockMove(sel, slot) {
+  const whole = sel[0] === '^';
+  let el = document.querySelector(whole ? sel.slice(1) : sel);
+  if (el && whole) el = el.closest('.mode');
+  if (!el || !slot) return;
+  const ph = document.createComment('dock');
+  el.parentNode.insertBefore(ph, el);
+  slot.appendChild(el);
+  dockMoved.push([el, ph]);
+}
+function enterDock() {
+  dockOn = true;
+  closeSimAdv(); closePicker();
+  document.documentElement.classList.add('dock');
+  const rb = document.getElementById('ribbon');
+  rb.innerHTML = '<div class="rb-tabs">' + DOCK_TABS.map(t =>
+      '<button type="button" class="rb-tab" data-tab="' + t.id + '" onclick="dockShowTab(\'' + t.id + '\')">' + t.label + '</button>').join('')
+    + '<span class="flexpad"></span><span class="rb-pin"></span></div>'
+    + DOCK_TABS.map(t => '<div class="rb-panel" data-tab="' + t.id + '">' + (t.parts ? dockPartsHtml()
+      : t.groups.map(([name, items]) => '<div class="rb-group"><div class="rb-items">' + items.map(it =>
+          Array.isArray(it) ? '<button type="button"' + (it[3] ? ' id="' + it[3] + '"' : '') + ' title="' + escAttr(it[2]) + '" onclick="' + escAttr(it[1]) + '">' + it[0] + '</button>'
+            : '<span class="rb-slot" data-take="' + escAttr(it) + '"></span>').join('')
+        + '</div><div class="rb-name">' + name + '</div></div>').join('')) + '</div>').join('');
+  rb.querySelectorAll('.rb-slot').forEach(s => dockMove(s.dataset.take, s));
+  DOCK_PINNED.forEach(sel => dockMove(sel, rb.querySelector('.rb-pin')));
+  dockMove('#stat', document.getElementById('dockstat'));
+  ['#params', '#science'].forEach(sel => dockMove(sel, document.getElementById('propdock')));
+  // Into .cnvwrap, the element that goes fullscreen, so the graphs and their
+  // signal list come along.
+  ['#plotdock', '#picker'].forEach(sel => dockMove(sel, document.querySelector('.cnvwrap')));
+  const parts = rb.querySelector('.rb-panel[data-tab=parts]');
+  attachPalItemDrag(parts);
+  // A mouse wheel over the component strip scrolls it sideways, which is the
+  // only direction it can go on a window too narrow to show every part.
+  parts.addEventListener('wheel', e => {
+    if (parts.scrollWidth <= parts.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    parts.scrollLeft += e.deltaY; e.preventDefault();
+  }, { passive: false });
+  dockShowTab(dockTab);
+  applyDockPanes();
+  treeSig = null; syncTree(); renderMessages();
+  if (typeof ResizeObserver !== 'undefined') {
+    // The sheet and the graphs resize with the panes, not just the window.
+    dockRO = new ResizeObserver(dockRelayout);
+    dockRO.observe(cnv); dockRO.observe(document.getElementById('plotdock'));
+  }
+}
+function leaveDock() {
+  if (dockRO) { dockRO.disconnect(); dockRO = null; }
+  closePicker();
+  // Last out, first back: two controls that were neighbours each mark their own
+  // place, so any order restores them, but reversing keeps that obvious.
+  dockMoved.reverse().forEach(([el, ph]) => ph.replaceWith(el));
+  dockMoved = [];
+  document.getElementById('ribbon').innerHTML = '';
+  document.documentElement.classList.remove('dock', 'dk-side', 'dk-notree', 'dk-nomsg');
+  dockOn = false;
+}
+// Re-derive the camera aspect and redraw after anything changed size. At boot
+// the plots do not exist yet and ui.js does its own first layout.
+function dockRelayout() {
+  if (!S.plots) return;
+  syncCanvasHeight(); onCanvasResize(); drawAllPlots();
+}
+function dockShowTab(id) {
+  dockTab = id;
+  document.querySelectorAll('#ribbon [data-tab]').forEach(el => {
+    const on = el.dataset.tab === id;
+    el.classList.toggle('on', on);
+    if (el.tagName === 'BUTTON') el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+function dockPartsHtml() {
+  return Object.entries(PAL_CATS).map(([cat, list]) => '<div class="rb-group"><div class="rb-parts">'
+    + list.map(([type, label]) => '<button type="button" class="palitem" data-type="' + type + '" title="'
+      + escAttr(DEFS[type].label) + ': click to place it, or drag it onto the sheet">' + paletteThumb(type) + '<span>' + label + '</span></button>').join('')
+    + '</div><div class="rb-name">' + PAL_CAT_LABELS[cat] + '</div></div>').join('');
+}
+
+// What the help panel says differently here (buildHelp, keyed like CANVAS_HELP).
+const DOCK_HELP = {
+  'Place a block': 'Open the Components tab, then click a part to drop it or drag it onto the sheet.',
+  'Edit a block': 'Click it on the sheet or in the case tree. Parameters, then the physics and equations, appear on the right.',
+  'Resize': 'Drag the bar between two panes, or the tab under any graph. Double-click it to reset.',
+  'Graph a result': 'Click a name under Results in the case tree to open a new graph of it.'
+};
+
+// ---- panes ----
+function applyDockPanes() {
+  const c = document.documentElement.classList;
+  const tree = dockPref('tree', '1') !== '0', msg = dockPref('msg', '1') !== '0', side = dockPref('plots', 'below') === 'side';
+  c.toggle('dk-notree', !tree); c.toggle('dk-nomsg', !msg); c.toggle('dk-side', side);
+  const mark = (id, on) => { const b = document.getElementById(id); if (b) b.classList.toggle('on', on); };
+  mark('dkbtn-tree', tree); mark('dkbtn-msg', msg); mark('dkbtn-below', !side); mark('dkbtn-side', side);
+  DOCK_SPLITS.forEach(s => {
+    const v = +dockPref('w_' + s, 0);
+    if (v > 0) document.documentElement.style.setProperty('--dk-' + s, v + 'px');
+    else document.documentElement.style.removeProperty('--dk-' + s);
+  });
+}
+function dockToggle(pane) { setDockPref(pane, dockPref(pane, '1') !== '0' ? '0' : '1'); applyDockPanes(); }
+function dockPlots(where) { setDockPref('plots', where === 'side' ? 'side' : 'below'); applyDockPanes(); }
+
+// Splitters. Each owns one CSS length, --dk-<name>, whose default and limits
+// live in the stylesheet; a drag overrides it and a double click clears it.
+// Graphs keep separate sizes for the two positions, since a height is not a
+// sensible width.
+const DOCK_SPLITS = ['tree', 'prop', 'plotw', 'ploth', 'msg'];
+function bindSplitters() {
+  document.querySelectorAll('.dksplit').forEach(el => {
+    let d = null;
+    const name = () => el.dataset.split === 'plot' ? (document.documentElement.classList.contains('dk-side') ? 'plotw' : 'ploth') : el.dataset.split;
+    const pane = () => document.getElementById(el.dataset.pane);
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* no active pointer session */ }
+      const n = name(), horiz = n === 'tree' || n === 'prop' || n === 'plotw';
+      const r = pane().getBoundingClientRect();
+      d = { n, horiz, at: horiz ? e.clientX : e.clientY, size: horiz ? r.width : r.height, v: 0 };
+    });
+    el.addEventListener('pointermove', e => {
+      if (!d) return;
+      const move = (d.horiz ? e.clientX : e.clientY) - d.at;
+      d.v = Math.max(80, Math.round(d.size + (d.n === 'tree' ? move : -move))); // every other pane grows toward the sheet
+      document.documentElement.style.setProperty('--dk-' + d.n, d.v + 'px');
+    });
+    const end = () => { if (d && d.v) setDockPref('w_' + d.n, d.v); d = null; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('dblclick', () => { setDockPref('w_' + name(), null); applyDockPanes(); });
+  });
+}
+
+// ---- case tree ----
+// Blocks by category, the last run's signals, and the shipped examples. Built
+// from S and sigIndex, never a second model: render() calls syncTree() on every
+// frame, so the rebuild is skipped unless something it lists has changed.
+function syncTree() {
+  if (!dockOn) return;
+  const el = document.getElementById('casetree');
+  const sig = projName + '|' + S.blocks.map(b => b.id + b.type + ((b.params && b.params.name) || '')).join() + '|' + (live ? Object.keys(sigIndex).join() : '');
+  if (sig !== treeSig) { treeSig = sig; buildTree(el); }
+  const cnt = document.getElementById('dockcount');
+  const n = S.blocks.length, w = S.wires.length;
+  const txt = n + ' block' + (n === 1 ? '' : 's') + ', ' + w + ' wire' + (w === 1 ? '' : 's');
+  if (cnt && cnt.textContent !== txt) cnt.textContent = txt;
+  const want = S.sel.join();
+  if (el.dataset.sel !== want) {
+    el.dataset.sel = want;
+    el.querySelectorAll('[data-block]').forEach(b => b.classList.toggle('on', S.sel.includes(+b.dataset.block)));
+  }
+}
+function buildTree(el) {
+  const node = (key, label, body) => '<details data-key="' + key + '"' + (treeOpen[key] !== false ? ' open' : '') + '><summary>' + label + '</summary><div class="tr-kids">' + body + '</div></details>';
+  const count = n => ' <span class="fdim">(' + n + ')</span>';
+  const byCat = {};
+  S.blocks.forEach(b => { const c = BLOCK_CAT[b.type] || 'meas'; (byCat[c] || (byCat[c] = [])).push(b); });
+  const blocks = Object.keys(PAL_CATS).filter(c => byCat[c]).map(c =>
+    node('c-' + c, PAL_CAT_LABELS[c] + count(byCat[c].length), byCat[c].map(b =>
+      '<button type="button" data-block="' + b.id + '">' + findRowLabel(b) + '</button>').join(''))).join('');
+  const groups = {};
+  if (live) Object.values(sigIndex).forEach(s => (groups[s.groupKey] || (groups[s.groupKey] = { label: s.group, n: 0 })).n++);
+  const sigs = Object.keys(groups).map(gk => '<button type="button" data-graph="' + escAttr(gk) + '" title="Open a new graph of these signals">'
+    + escAttr(groups[gk].label) + count(groups[gk].n) + '</button>').join('');
+  const top = el.scrollTop;
+  el.innerHTML = '<div class="dk-hd">Case</div>'
+    + node('case', escAttr(projName.replace(/\.json$/i, '')), blocks || '<div class="hint">Empty. Place parts from the Components tab.</div>')
+    + node('results', 'Results', sigs || '<div class="hint">Run to list signals.</div>')
+    + node('examples', 'Examples' + count(Object.keys(EXAMPLES).length), Object.keys(EXAMPLES).sort().map(n =>
+      '<button type="button" data-example="' + escAttr(n) + '">' + escAttr(n) + '</button>').join(''));
+  el.scrollTop = top;
+  el.dataset.sel = '?'; // force the selection marks to be reapplied
+}
+function bindTree() {
+  const el = document.getElementById('casetree');
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.block) revealBlock(+b.dataset.block, true);
+    else if (b.dataset.example) loadExampleByName(b.dataset.example);
+    else if (b.dataset.graph) graphSignalGroup(b.dataset.graph);
+  });
+  // 'toggle' does not bubble, so listen in the capture phase.
+  el.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.key) treeOpen[e.target.dataset.key] = e.target.open; }, true);
+}
+// A new graph of one block's basic waveforms: its voltage, or its current. The
+// derived quantities (RMS, power) are one click away under Signals; putting
+// them on the same axis would flatten the waveform to a line.
+function graphSignalGroup(gk) {
+  const all = Object.values(sigIndex).filter(s => s.groupKey === gk);
+  if (!all.length) return;
+  const base = all.filter(s => s.quantity === 'V' || s.quantity === 'I');
+  const id = nextPlotId++;
+  S.plots.push({ id, title: all[0].group, auto: null, sigs: (base.length ? base : all).map(s => ({ key: s.key, axis: 'L' })) });
+  renderPlots();
+  const card = document.querySelector('#plots [data-plot="' + id + '"]');
+  if (card) card.scrollIntoView({ block: 'nearest' });
+}
+
+// ---- messages ----
+// Everything the notice band and the status line said, in order. Recorded in
+// every layout, so switching to this one does not start with an empty history.
+const MSG_MAX = 200;
+const msgLog = []; // { at, level: 'info'|'warn'|'err', text, proj }
+function logMsg(level, text) {
+  if (!text) return;
+  msgLog.push({ at: new Date(), level, text, proj: projName });
+  if (msgLog.length > MSG_MAX) msgLog.shift();
+  if (!dockOn) return;
+  // The band is hidden here, so a problem must never land in a closed pane.
+  if (level !== 'info' && dockPref('msg', '1') === '0') dockToggle('msg');
+  renderMessages();
+}
+function renderMessages() {
+  const el = document.getElementById('msglist');
+  if (!el || !dockOn) return;
+  const tag = { info: 'Info', warn: 'Warning', err: 'Error' };
+  el.innerHTML = msgLog.map(m => {
+    // "#7" names a block of the circuit the message was about. Link it only
+    // while that circuit is still the open one and still has that block.
+    const text = escAttr(m.text).replace(/(^|[^&\w])#(\d+)\b/g, (all, pre, id) =>
+      m.proj === projName && S.blocks.some(b => b.id === +id) ? pre + '<button type="button" data-block="' + id + '" title="Show this block">#' + id + '</button>' : all);
+    return '<div class="msg ' + m.level + '"><span class="msg-t">' + m.at.toTimeString().slice(0, 8) + '</span><span class="msg-l">' + tag[m.level] + '</span><span>' + text + '</span></div>';
+  }).join('');
+  el.scrollTop = el.scrollHeight;
+}
+function clearMessages() { msgLog.length = 0; renderMessages(); }
+
+function initDock() {
+  bindSplitters(); bindTree();
+  document.getElementById('msglist').addEventListener('click', e => {
+    const b = e.target.closest('[data-block]');
+    if (b) revealBlock(+b.dataset.block, true);
+  });
+  // A dozen places write #stat directly, so watch the element rather than
+  // trusting each of them to remember the log. Progress is not a message.
+  const stat = document.getElementById('stat');
+  new MutationObserver(() => {
+    const t = stat.textContent.trim();
+    if (t && !/^(Running|Loading)…/.test(t)) logMsg('info', t);
+  }).observe(stat, { childList: true, characterData: true, subtree: true });
+  dockMQ = matchMedia(DOCK_QUERY);
+  dockMQ.addEventListener('change', syncDock);
+}
+
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Hiva Nasiri. Commercial licensing: see LICENSING.md
 // ui.js — schematic canvas, interaction, property panel, plots.
 // Styling rule (SPEC section 1): fully self-contained. All colors come from the
 // .emt scope variables resolved via css() — never from host-page variables.
@@ -7960,6 +8452,7 @@ const SKINS = {
   },
   classic: {
     label: 'Classic EMT',
+    dock: true,          // gets the docked workbench layout (dock.js)
     ink: '#000000',
     catColors: {},       // monochrome schematic: every symbol in ink
     symW: 1.1, symSelW: 1.8,
@@ -8453,7 +8946,7 @@ function render() {
       '" font-size="' + fs + '" font-family="system-ui,sans-serif" pointer-events="none">Empty canvas.</text>';
     h += '<text x="' + cx + '" y="' + (cy + fs * 0.5) + '" text-anchor="middle" fill="' + tx3 +
       '" font-size="' + fs * 0.82 + '" font-family="system-ui,sans-serif" pointer-events="none">' +
-      'Open the Library to place a block, or pick a circuit from Examples.</text>';
+      'Open the ' + (dockOn ? 'Components tab' : 'Library') + ' to place a block, or pick a circuit from Examples.</text>';
     h += '<text x="' + cx + '" y="' + (cy + fs * 1.8) + '" text-anchor="middle" fill="' + tx3 +
       '" font-size="' + fs * 0.82 + '" font-family="system-ui,sans-serif" pointer-events="none">' +
       'Every circuit needs a Ground, and a Probe to plot.</text>';
@@ -8505,6 +8998,7 @@ function render() {
     });
   }
   cnv.innerHTML = h;
+  syncTree();
 }
 
 // ---- IEC-style block symbols (SPEC §3). The block IS the symbol: no boxes.
@@ -12234,6 +12728,7 @@ function applySkin(name, persist) {
   if (persist) { try { localStorage.setItem('emt_skin', name); } catch (e) { /* private mode: session only */ } }
   syncSkinUI();
   buildLibrary();       // thumbnails carry the skin's ink and stroke
+  syncDock();           // the skin decides the layout as well as the colours
   render();             // canvas re-reads the CSS tokens and SKIN
   if (typeof drawAllPlots === 'function' && S.plots) drawAllPlots(); // series colours come from SKIN.plot
 }
@@ -12385,7 +12880,7 @@ function buildHelp() {
   if (!el) return;
   el.innerHTML =
     '<div class="help-col"><h3>On the canvas</h3><dl>'
-    + CANVAS_HELP.map(([k, v]) => '<dt>' + escAttr(k) + '</dt><dd>' + escAttr(v) + '</dd>').join('')
+    + (dockOn ? Object.entries({ ...Object.fromEntries(CANVAS_HELP), ...DOCK_HELP }) : CANVAS_HELP).map(([k, v]) => '<dt>' + escAttr(k) + '</dt><dd>' + escAttr(v) + '</dd>').join('')
     + '</dl></div>'
     + '<div class="help-col"><h3>Keyboard</h3><dl>'
     + SHORTCUTS.map(([k, v]) => '<dt><kbd>' + escAttr(k) + '</kbd></dt><dd>' + escAttr(v) + '</dd>').join('')
@@ -13637,6 +14132,7 @@ function setNotice(msg, level, sticky) {
   if (lab) lab.textContent = level === 'warn' ? 'Warning' : 'Cannot run this circuit';
   box.className = 'notice on ' + (level === 'warn' ? 'warn' : 'err');
   box.dataset.sticky = sticky ? '1' : '';
+  logMsg(level === 'warn' ? 'warn' : 'err', msg);
   syncCanvasHeight(); onCanvasResize(); // the band changes the canvas top
 }
 function showError(msg, sticky) { setNotice(msg, 'err', sticky); }
@@ -13986,11 +14482,15 @@ function openPicker(plotId, btn) {
   });
   h += '</div>';
   pop.innerHTML = h;
-  const r = pickerBtn.getBoundingClientRect(), er = document.querySelector('.emt').getBoundingClientRect();
   pop.style.display = 'block';
+  // .emt, or the workspace when the docked layout has moved the list into it
+  const r = pickerBtn.getBoundingClientRect(), er = pop.offsetParent.getBoundingClientRect();
   pop.style.left = Math.max(0, r.right - er.left - 240) + 'px';
   pop.style.top = (r.bottom - er.top + 4) + 'px';
   filterPicker(pickerFilter);
+  // The docked window does not scroll, so a list that runs past the bottom edge
+  // could never be reached: slide it up to fit.
+  if (dockOn) pop.style.top = Math.max(0, Math.min(r.bottom - er.top + 4, er.height - pop.offsetHeight - 8)) + 'px';
 }
 function reopenPicker() { if (pickerPlot != null) openPicker(pickerPlot, pickerBtn); }
 function filterPicker(v) {
@@ -14175,6 +14675,7 @@ function stopSim() {
 // at the schematic is worse than the problem being solved.
 const PLOT_VISIBLE_MIN = 120; // px of WAVEFORM that counts as "you can see it"
 function revealPlots() {
+  if (dockOn) return; // the graphs pane is always on screen
   // Measure the plot canvas, not the card. The card's top 35px or so is its
   // title row and its bottom is the legend, so aiming at the card left only
   // 55px of actual trace on a phone: technically visible, not actually useful.
@@ -14221,6 +14722,7 @@ function loadDemo(autorun = true) {
   render();
   if (autorun) setTimeout(runEMTLive, 400);
 }
+initDock(); // before the skin, which decides whether the docked layout is on
 const badSkin = initialSkin(); // before anything paints, so the first frame is already in the chosen skin
 initPlots();
 zoomMode = ['x', 'y', 'box'].includes(localStorage.getItem('emt_zoommode')) ? localStorage.getItem('emt_zoommode') : 'x';

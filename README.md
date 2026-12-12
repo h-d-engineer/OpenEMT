@@ -131,8 +131,11 @@ with the same symbol the canvas uses. Click a block to drop it at a default
 spot, or drag it to where you want it. Each block also gets a small colored
 corner tick on the canvas matching its category, so a dense schematic is
 scannable at a glance. The gear menu also holds an **Appearance** setting: the
-default look, or **Classic EMT**, a white sheet with thin black line art in the
-style of traditional desktop EMT programs.
+default look, or **Classic EMT**, which has the colours and the window layout of
+a traditional desktop EMT program: a white sheet with thin black line art,
+tabbed controls on top, a case tree on the left, properties on the right, and
+docked graphs and messages below. See the
+[wiki](docs/wiki/interface.md#the-docked-layout).
 
 After a run, small animated markers march along each wire showing which way
 power is actually flowing — into a load, out of a source, or reversing
@@ -321,6 +324,7 @@ src/solver.js       union-find, LU, time loop, events,
                     power flow + machine init              <- numerics
 src/import.js       PSS/E RAW importer (DOM-free)
 src/ui.js           canvas, wiring, plots, demo            <- browser frontend
+src/dock.js         docked layout: tabs, case tree, messages
 src/shell.html      page shell + styles
 build.py            assembles index.html from src/         (python3 build.py)
 
@@ -529,7 +533,7 @@ SOC ramping down once it carries the load.
 ## Validation
 
 `node smoke_test.js` runs every block in canned circuits headless and checks
-the results against analytical or independent-solver references (141 checks,
+the results against analytical or independent-solver references (142 checks,
 per-block PASS/FAIL summary). [`VALIDATION.md`](VALIDATION.md) is the
 manifest: per-block checks, reference types, tolerances, and the rationale
 for each tolerance band. Every new block ships with its checks appended to

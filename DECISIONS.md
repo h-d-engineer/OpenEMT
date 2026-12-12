@@ -4370,3 +4370,28 @@ with it off; they started cold before and still do. `ieee9bus` gained `Vbase` on
 230 kV buses, which had been labelled about 13 pu against the 16.5 kV slack: solved
 voltages are unchanged. A new sweep over every shipped example guards both, and was
 break-tested by restoring each old value.
+
+## 2026-12-11: the docked layout moves the one set of controls, it does not copy them
+
+Classic EMT now changes the window layout as well as the colours: tabs, case tree,
+sheet, properties, docked graphs and messages (`src/dock.js`). Entering it MOVES the
+existing toolbar controls and panels into the new places and leaving puts each back
+at a placeholder, because a second set of buttons would need every handler, disabled
+state and setting kept in step by hand. A skin opts in with `dock: true`, and every
+rule sits behind `html.dock`, so the default page cannot be affected: checked
+pixel-identical to the previous build at 1600x900, 1280x720 and 390x844.
+
+The layout is a presentation preference in `localStorage`, never in a circuit file.
+Below 1000x540 the page layout is kept, since the panes would leave no usable sheet.
+The notice band is hidden while docked and its text goes to the Messages pane, which
+an error or warning always reopens, so hiding the pane cannot hide a failure.
+
+A selector that stops matching would lose a button without any error, and a control
+added to the toolbar later would not exist in the docked layout, so `smoke_test.js`
+checks that every toolbar control is placed exactly once or listed as left out on
+purpose; break-tested by renaming an id and by placing one control twice.
+
+Only generic desktop conventions are used (plain tabs over labelled groups of
+buttons, a tree, resizable panes), with no product's artwork, wording or name, as
+for the skin itself. Graph frames placed on the sheet are a later step (IDEAS.md):
+they would have to zoom, save and undo with the circuit, which docked graphs do not.

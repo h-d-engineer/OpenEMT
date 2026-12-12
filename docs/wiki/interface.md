@@ -287,13 +287,38 @@ Appearance**.
 - **OpenEMT** (the default): the standard look, which follows your system's light or dark mode.
 - **Classic EMT**: a white sheet with a fine grid, thin black line-art symbols,
   junction dots and white plots, in the style of traditional desktop EMT
-  programs. It is always light.
+  programs. It is always light, and on a large enough window it also uses the
+  [docked layout](#the-docked-layout).
 
 ![The showcase circuit in the Classic EMT skin](img/ui-classic-emt.png)
 
 The choice is remembered in your browser. A link can carry one for a single visit
 without changing the saved choice: `https://openemt.pro/?skin=classic`. An unknown
 name shows a warning and falls back to the default look.
+
+### The docked layout
+
+Classic EMT arranges the window as a workbench: nothing scrolls except the panes
+themselves. It needs a window at least 1000 px wide and 540 px tall; below that
+the page layout described in the rest of this guide is used, in the same colours.
+To keep the colours without the panes, untick **View > Docked layout**; the
+checkbox is then under **⚙ > Appearance**.
+
+| Where | What |
+|---|---|
+| **Home** tab | Open, import, save and link a case; undo and redo; cut, copy, paste, duplicate, rotate and delete; automatic layout and **Fit**. |
+| **Components** tab | Every block, grouped by function. Click one to place it, or drag it onto the sheet. This replaces the Library drawer. |
+| **Simulation** tab | Phases, voltage convention, duration, time step, plot step, **Power flow** and **Init from PF**. |
+| **View** tab | Show or hide each pane, put the graphs below or beside the sheet, add a graph, flow arrows, fullscreen, and the skin. |
+| Right end of the tabs | **Run** and **Stop**, always visible. |
+| Left pane | The case tree. Click a block to find and select it. After a run, click a name under **Results** to open a graph of its voltage or current. **Examples** opens a shipped case. |
+| Right pane | Parameters of the selected block, with its description and equations below. |
+| Bottom | The graphs, then the **Messages** pane, which keeps every solve summary, warning and error with its time. A block number in a message is a link to that block. An error reopens the pane if you had hidden it. |
+
+![The Components tab of the docked layout](img/ui-classic-components.png)
+
+Drag the bar between two panes to resize them, and double-click it to reset. Your
+arrangement is remembered in your browser.
 
 ## Touch screens
 
