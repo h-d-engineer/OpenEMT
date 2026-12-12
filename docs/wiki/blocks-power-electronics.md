@@ -21,7 +21,9 @@ A power-factor-corrected rectifier: a PI controller (`kp`, `ki`, limited to
 `Imax`) holds its DC output at `Vref`, drawing the matching power from the AC
 side at unity power factor. `tgrid` scripts a "grid lost" trip at that time (the
 rectifier's own grid-loss protection), and an undervoltage trip happens on its
-own when the AC bus sags far enough. `rev = 1` lets it export DC power back to
+own when the AC bus sags far enough. On a single-phase lateral the rectifier
+also stops when its AC bus no longer delivers power, for example after a breaker
+opens upstream, and tries again by itself when the supply is back. `rev = 1` lets it export DC power back to
 the AC grid.
 
 **Terminals.** Two. Terminal 0 is the AC input (3-phase, or a single-phase
@@ -59,6 +61,7 @@ AC draw is invisible to the power flow.
 **What the test suite checks** (from [VALIDATION.md](../../VALIDATION.md#per-block-manifest)):
 
 - (lateral): single-phase AC side: P_ac = P_dc, unity pf, terminal bounded below source (catches the pre-fix +/-53 kV runaway), phase-independent (reference: analytical; tolerance: <2% (measured 0.00%); pf >0.99 (measured 1.0000))
+- (loss of supply): breaker opens upstream of a running block beside a capacitor: AC bus and DC link die (they used to settle at 522 V, 90 Hz and 384 V DC), then the block restarts on reclose; each lateral phase and the 3-phase path (reference: analytical; tolerance: AC <1 V, DC <5 V; after reclose AC within 6 V, DC within 2 V)
 - reverse-mode -Imax export + AC phasor + SOC drain (reference: analytical; tolerance: 1%)
 <!-- END generated:pfc -->
 

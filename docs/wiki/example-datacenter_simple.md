@@ -60,10 +60,12 @@ plain resistors. The full list is in
 - Raise the fault resistance (`Rf`) from 0.01 to 4 ohm. The sag is shallower and the
   site stays connected.
 
-**Keep the contactor setting at or below 0.5 pu** (`Vuv` at or below 240 V). The PFC
-rectifier shuts itself off at half voltage. If a contactor opens while the rectifiers
-are still running, the model can keep its own cut-off bus alive, so the DC links stay
-up with nothing supplying them. That is a limit of the PFC block, not a real effect.
+- Raise the contactor setting (`Vuv`) from 240 V to 336 V (0.7 pu) on all four
+  relays, with `Rf` at 8 ohm. The contactors now open while the rectifiers are still
+  running. The rectifiers notice within about a cycle that their bus delivers no
+  power and stop, so the DC links run down as they should. (Versions before
+  2026-12-11 kept the cut-off bus alive here, so the setting had to stay at or
+  below 0.5 pu.)
 
 **Power flow** does not accept this case (it uses Scale and Phase tap blocks), so it
 starts cold and needs the first 150 ms to settle.

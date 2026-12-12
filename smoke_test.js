@@ -4445,6 +4445,48 @@ console.log('gfm status:', els_stubs.stat.textContent);
   }
   record('pfc', 'single-phase lateral AC side: P balance, unity pf, stable, phase-independent', allOk);
  }
+
+ // --- pfc loss of supply (SPEC §2). A breaker opens upstream of a tap, a 50 uF
+ // capacitor and a running pfc. Nothing feeds the bus any more, so the AC bus
+ // and the DC link must die. Without the test in the block they settle at
+ // sqrt(pi*P/(3*w0*C)) = 522 V rms, 90 Hz, and 384 V DC. DC decay is the
+ // 30 ohm x 4 mF = 120 ms load time constant. AC is checked WITHOUT its mean:
+ // an ideal capacitor keeps the charge it had when the block stopped. The
+ // breaker then recloses and the block must restart: a shutdown that latched
+ // would also pass the first half. The 3-phase rows hold the same property on
+ // the path that never had the fault.
+ {
+  const ckt = ph => {
+   const B = [{ id: 1, type: 'src', x: 0, y: 0, params: { Vrms: 277, f: 60, Rs: 0.2 } }, G(2),
+     { id: 3, type: 'brk', x: 0, y: 0, params: { tclose: 0, topen: 200, init: 1, nOps: 2, tclose2: 900, topen2: -1 } },
+     { id: 5, type: 'cap', x: 0, y: 0, params: { C: 50 } }, G(6),
+     { id: 7, type: 'pfc', x: 0, y: 0, params: { Vref: 384, Imax: 40, kp: 2, ki: 200, Vac: 277, tgrid: -1, rev: 0, f: 60 } },
+     { id: 8, type: 'cap', x: 0, y: 0, params: { C: 4000 } }, G(9),
+     { id: 10, type: 'rlc', x: 0, y: 0, params: { R: 30, L: -1, C: -1 } }, G(11),
+     { id: 12, type: 'probe', x: 0, y: 0, params: {} }, { id: 13, type: 'probe', x: 0, y: 0, params: {} }];
+   const W = [{ a: [1, 0], b: [2, 0] }, { a: [1, 1], b: [3, 0] }];
+   let n = [3, 1];
+   if (ph) { B.push({ id: 4, type: 'tap', x: 0, y: 0, params: { ph, Rc: 1e-4 } }); W.push({ a: n, b: [4, 0] }); n = [4, 1]; }
+   W.push({ a: n, b: [5, 0] }, { a: [5, 1], b: [6, 0] }, { a: n, b: [7, 0] }, { a: [7, 1], b: [8, 0] }, { a: [8, 1], b: [9, 0] },
+     { a: [7, 1], b: [10, 0] }, { a: [10, 1], b: [11, 0] }, { a: [12, 0], b: n }, { a: [13, 0], b: [7, 1] });
+   return { B, W };
+  };
+  const runs = [0, 1, 2, 3].map(ph => {
+   const r = load(ckt(ph), 3, 1300);
+   if (r.err) return { ph, ok: false, txt: 'solver error ' + r.err };
+   const tr = id => r.vp[r.probeMeta.findIndex(m => m.id === id)], dc = tr(13)[0];
+   const at = ms => r.t.findIndex(t => t >= ms);
+   // worst phase, RMS about the mean over three whole cycles
+   const ac = end => Math.max(...tr(12).map(s => { const x = s.slice(at(end - 50), at(end)), m = x.reduce((a, v) => a + v, 0) / x.length;
+     return Math.sqrt(x.reduce((a, v) => a + (v - m) ** 2, 0) / x.length); }));
+   const g = { acPre: ac(195), dcPre: dc[at(195)], acOff: ac(890), dcOff: dc[at(890)], acBack: ac(1295), dcBack: dc[at(1295)] };
+   return { ph, ok: Math.abs(g.acPre - 277) < 6 && Math.abs(g.dcPre - 384) < 2 && g.acOff < 1 && g.dcOff < 5
+      && Math.abs(g.acBack - 277) < 6 && Math.abs(g.dcBack - 384) < 2,
+     txt: 'AC ' + [g.acPre, g.acOff, g.acBack].map(x => x.toFixed(1)).join(' -> ') + ' V, DC ' + [g.dcPre, g.dcOff, g.dcBack].map(x => x.toFixed(1)).join(' -> ') + ' V' };
+  });
+  for (const q of runs) console.log('pfc loss of supply, ' + (q.ph ? 'lateral ' + 'ABC'[q.ph - 1] : '3-phase') + ' (on, breaker open, reclosed): ' + q.txt + ' ' + (q.ok ? 'PASS' : 'FAIL'));
+  record('pfc', 'breaker opens upstream: AC bus and DC link die, then restart on reclose (lateral and 3-ph)', runs.every(q => q.ok));
+ }
 }
 
 // ---- single-phase GFM inverter (SPEC §2), on a lateral and in 1-ph mode ----
@@ -4888,15 +4930,18 @@ console.log('gfm status:', els_stubs.stat.textContent);
   // A contactor must never leave the rectifiers feeding themselves: sweep the sag
   // depth; whenever the ITE contactor (#37) opened, its DC links must be dead.
   const iteRelay=ex.blocks.filter(b=>b.type==='gtrip').pop().id, sweep=[];
-  for(const Rf of [3,5,8]){
+  // The last row raises every contactor to 0.7 pu so it opens on rectifiers that
+  // are still running, the case the pfc loss-of-supply test exists for.
+  for(const [Rf,Vuv] of [[3],[5],[8],[8,336]]){
    S.blocks.find(b=>b.type==='fault').params.Rf=Rf;
+   if(Vuv)S.blocks.forEach(b=>{if(b.type==='gtrip')b.params.Vuv=Vuv;});
    const q=simulate(3,ex.sim.duration,null,ex.sim.dtUs,ex.sim.plotUs);
    const open=q.curMeta.find(m=>m.id===iteRelay).cause!=null;
    const v=q.probeMeta.map((m,i)=>m.dc?q.vp[i][0][q.t.length-1]:null).filter(x=>x!=null);
-   sweep.push({Rf,open,ok:v.every(x=>open?x<5:Math.abs(x-384)<4)});
+   sweep.push({Rf,Vuv,open,ok:v.every(x=>open?x<5:Math.abs(x-384)<4)});
   }
   const okS=sweep.every(x=>x.ok)&&sweep.some(x=>x.open)&&sweep.some(x=>!x.open);
-  console.log('datacenter_simple: no phantom supply behind an open contactor:',sweep.map(x=>x.Rf+' ohm '+(x.open?'opens':'rides')).join(', '),okS?'PASS':'FAIL');
+  console.log('datacenter_simple: no phantom supply behind an open contactor:',sweep.map(x=>x.Rf+' ohm '+(x.Vuv?'(0.7 pu contactors) ':'')+(x.open?'opens':'rides')).join(', '),okS?'PASS':'FAIL');
   record('fixture:datacenter_simple','1 GW site: fault, load loss, overvoltage vs independent phasors; no phantom supply',okV&&okT&&okD&&okS);
  }
 }
