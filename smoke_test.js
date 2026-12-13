@@ -4946,6 +4946,43 @@ console.log('gfm status:', els_stubs.stat.textContent);
  }
 }
 
+// ---- datacenter_distributed: the same 1 GW site with rack batteries on the DC
+// links (after PNNL's DML_DC3_Dist_UPS). Cooling and support load trip on the
+// fault, the servers ride through on battery and return to the grid.
+// pre/post references: a separate phasor program, no OpenEMT code in it.
+{
+ const ex=JSON.parse(fs.readFileSync('examples/datacenter_distributed.json','utf8'));
+ S.blocks.length=0; S.wires.length=0; S.vconv=ex.vconv||'ph';
+ S.blocks.push(...ex.blocks); S.wires.push(...ex.wires);
+ const r=simulate(3,ex.sim.duration,null,ex.sim.dtUs,ex.sim.plotUs);
+ if(r.err){ console.log('datacenter_distributed error:', r.err); record('fixture:datacenter_distributed','1 GW site rides through on rack batteries',false); }
+ else {
+  const bus=n=>ex.blocks.find(b=>b.type==='bus'&&b.params.name===n).id;
+  const pu=(name,end,ncyc,base)=>{const p=r.vp[r.probeMeta.findIndex(m=>m.id===bus(name))];let s=0,n=0;
+   for(let i=0;i<r.t.length;i++)if(r.t[i]>=end-ncyc*1000/60&&r.t[i]<end)for(let k=0;k<3;k++){s+=p[k][i]**2;n++;}
+   return Math.sqrt(s/n)/base;};
+  const hv=230e3/Math.sqrt(3), lv=480/Math.sqrt(3), names=[['PCC 230 kV',hv],['480 V',lv],['ITE 240 V L-N',240]];
+  // during the fault the rectifiers are off, so the site is its 200 Mvar bank
+  const zu=[1/Math.sqrt(101),10/Math.sqrt(101)], zg=1/28, za=1/3-zg, zb=1/(1/(1/6-zg)-1/za);
+  const y=z=>({re:zu[0]/z,im:-zu[1]/z}), mul=(a,b)=>({re:a.re*b.re-a.im*b.im,im:a.re*b.im+a.im*b.re}), abs=a=>Math.hypot(a.re,a.im);
+  const g=1/zg+1/za+2/zb, q=1/za+2/zb, Yss=y(1/g), Yrr=y(1/q), Ysr=y(za); Yrr.im+=0.2;
+  const A=mul(Yss,Yrr), D=mul(Ysr,Ysr), fault=abs(mul(Ysr,y(zg)))/abs({re:A.re-D.re,im:A.im-D.im});
+  const got=[...names.map(n=>pu(n[0],590,3,n[1])),pu('PCC 230 kV',683,1,hv),...names.map(n=>pu(n[0],1200,3,n[1]))];
+  const ref=[0.9709,0.9509,0.9367,fault,0.9847,0.9747,0.9610];
+  const okV=got.every((x,i)=>Math.abs(x/ref[i]-1)<0.005);
+  const trips=r.curMeta.filter(m=>m.kind==='gtrip').map(m=>m.cause), okT=trips.length===3&&trips.every(c=>c==='27');
+  const dc=r.probeMeta.map((m,i)=>m.dc?r.vp[i][0]:null).filter(Boolean), at=(v,ms)=>v[r.t.findIndex(t=>t>=ms)];
+  const low=Math.min(...dc.map(v=>Math.min(...v.filter((x,i)=>r.t[i]>590))));
+  const okD=dc.length===3&&low>0.8*384&&dc.every(v=>Math.abs(at(v,590)-384)<1&&Math.abs(v[v.length-1]-384)<1);
+  // who carries the load: the batteries during the fault, the grid before and after
+  const cur=ty=>r.curMeta.map((m,i)=>m.kind===ty?r.ic[i][0]:null).filter(Boolean), bt=cur('batt'), pf=cur('pfc'), end=r.t.length-1;
+  const okH=bt.length===3&&pf.length===3&&bt.every((v,i)=>Math.abs(at(v,590))<1&&at(v,675)>1300&&at(pf[i],675)===0&&Math.abs(v[end])<1&&Math.abs(pf[i][end]-1562.5)<5);
+  console.log('datacenter_distributed: pcc/480/ITE pre, fault, pcc/480/ITE post =',got.map(x=>x.toFixed(4)).join(' '),'pu; independent',ref.map(x=>x.toFixed(4)).join(' '),'(0.5%)',okV?'PASS':'FAIL',
+   '; contactors',trips.join(','),okT?'PASS':'FAIL','; DC links never below',low.toFixed(0),'V, back to 384',okD?'PASS':'FAIL','; battery carries the fault, grid takes it back',okH?'PASS':'FAIL');
+  record('fixture:datacenter_distributed','1 GW site rides through on rack batteries; voltages vs independent phasors; load returns to the grid',okV&&okT&&okD&&okH);
+ }
+}
+
 // ---- shipped-example sweep: the four examples/ files with no other guard.
 // showcase, central_ups(_sag), syncgen_droop, ieee9bus and the two load-flow
 // imports are asserted elsewhere in this file; these four were verified by

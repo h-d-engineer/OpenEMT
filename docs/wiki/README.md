@@ -59,6 +59,7 @@ interface, and what every shipped example demonstrates.
 [central_ups](example-central_ups.md) ·
 [central_ups_sag](example-central_ups_sag.md) ·
 [datacenter_simple](example-datacenter_simple.md) ·
+[datacenter_distributed](example-datacenter_distributed.md) ·
 [single_phase_lateral](example-single_phase_lateral.md) ·
 [single_phase_gfm_lateral](example-single_phase_gfm_lateral.md) ·
 [syncgen_droop](example-syncgen_droop.md) ·

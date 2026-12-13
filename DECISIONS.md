@@ -4459,3 +4459,21 @@ so it only discharges the bus. Every case tried with the supply connected (sags,
 on a 60 Hz block, light load, the shipped examples) is bit-identical to before. Not
 covered: a block exporting with `rev = 1` into an isolated node, which has a real
 energy source and is an islanding question.
+
+## 2026-12-12: datacenter_distributed added after PNNL's distributed UPS model
+
+`examples/datacenter_distributed.json` follows `DML_DC3_Dist_UPS` from the beta report's
+text, tables and figures, on existing blocks, with the same grid and the same labelled
+assumptions as `datacenter_simple`. The battery and its DC/DC converter are one `batt`
+block, which already regulates the link the way the report's converter does in voltage
+mode. Its target is 5% below the rectifier's: with equal targets the battery kept the
+load for good after the fault, which the report also warns about.
+
+The rectifiers have no reconnection delay or ramp, so the 250 ms return of the load comes
+from two integrating controllers sharing the link, not from equipment data. This is
+stated on the wiki page, and the missing logic is in IDEAS.md.
+
+At 8 ohm two rectifiers drop out when the fault clears. It looked like the new
+loss-of-supply test tripping on a live source, but the code from before that test gives
+the same traces: the sag sits at 0.54 pu and the voltage angle jump pulls the one-cycle
+estimate under the 0.5 pu cut-off.
