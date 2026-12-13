@@ -2667,6 +2667,41 @@ cuts the ramp short, and a sag above `Vuv` that a running block must ride throug
 The ramp current matches `Imax·t/Tramp` to the sample, and a block without these
 parameters gives the same trace as one with the defaults written out.
 
+#### PFC voltage filter, 3-phase side (December 2026)
+The 3-phase draw is a conductance `g = 2P/(3·V̂²)` with `V̂²` taken from the same step.
+Power is then constant at every frequency, so a small change of voltage meets an
+incremental resistance of `−V²/P`, about −1 pu at full load. Behind an inductance `L`
+with a filter capacitor `C` at the terminal that ring is only damped when the series
+resistance exceeds about `L/C` divided by `V²/P`, which a transformer-fed unit does not
+have: with 15% and 5% on its own rating the bus oscillates by 100% of `V̂²`.
+
+`Tff > 0` puts a first-order low-pass on the divisor:
+```
+V2f += (V̂² − V2f)·h/Tff        g = 2P/(3·V2f)
+```
+Above `1/Tff` the block is now a plain positive conductance, which damps, and below it
+the draw is constant power as before. This is the voltage feedforward of classical
+average-current-mode PFC controllers. While the block is stopped `V2f` follows `V̂²`, so a
+restart begins on the present voltage. The cost is that AC and DC power differ for a few
+`Tff` after a voltage step: a running block that sees a sag end draws too much for that
+long. Under an unbalanced voltage the filter also removes the ripple at twice the line
+frequency, so the currents stay sinusoidal.
+
+The default is 0, the unfiltered draw, so existing files are unchanged. The one-step lag of
+the source remains, so the node still needs some capacitance (an input filter of a few
+percent is enough at 50 µs). Lateral blocks ignore `Tff`: they already average over a cycle.
+
+**Validated** (smoke_test.js): the 15% / 5% case above rings without the filter and is
+quiet with it, with AC and DC power equal within 1%.
+
+#### Phase-to-phase fault (December 2026)
+`fault` with `ph` = 4, 5, 6 is one switch of `1/Rf` between phases A and B, B and C, or C
+and A of its node, with no path to ground. `Rf` is the whole resistance between the two
+phases. It clears at its own current zero like the other faults. It needs two phases, so
+it is refused on a single-phase lateral, on a DC node and in 1-ph mode. Behind
+an impedance `Z` per phase, `I = E_ab/(2Z + Rf)`; `smoke_test.js` checks the three
+voltages against this within 0.2% for all three pairs.
+
 #### Single-phase GFM inverter (July 2026 derivation)
 The GFM's electrical branch (EMF-behind-RL companion) and both control laws
 (droop, GFL PI) are per-phase already; only the P/Q MEASUREMENT assumed the

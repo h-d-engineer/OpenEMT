@@ -4494,3 +4494,33 @@ see the IP screening rule in CLAUDE.md before adding any ramp on the battery sid
 The delay and ramp do not apply to the first start of a run, which is an initialization.
 `datacenter_distributed` now uses 0.85 pu, 100 ms and 500 ms, all assumed, and runs for
 1500 ms to show the return.
+
+## 2026-12-12: datacenter_mixed, the first PNNL case compared with published curves
+
+`examples/datacenter_mixed.json` follows `DML_DC4_Mixed`. The report prints simulated
+curves for it, so the figures were digitized and split in two: the values before the fault
+and the recovery slopes set the case, and everything else (depth of the sag, which
+rectifiers stop, load lost per block) is the comparison. Earlier meter readings could not
+pin down impedances (see the `datacenter_distributed` work), and these curves are not used
+for that either: the impedances are the same assumptions as in the other two sites.
+
+Each block is one equivalent unit without `scale`, because four scaled units would add
+blocks and no physics. One side effect: the breaker's fixed 0.1 mohm is 6% of a 125 MW
+unit at 480 V, so block A's breaker is on the 34.5 kV side.
+
+Block D differs from the report after the fault, because `gfm` has no smoothing control.
+It is documented and not tuned around.
+
+## 2026-12-12: pfc `Tff`, a filter on the 3-phase draw's voltage
+
+The 3-phase `pfc` divides by the instantaneous V² and so holds power constant at every
+frequency. At the campus ratings, behind a transformer of its own size, that rang until the
+rectifiers tripped at random. `Tff` low-passes the divisor (SPEC section 2). It is off by
+default, so every older case is bit-identical, which was checked on the eleven shipped
+cases and fixtures that use `pfc` or `fault`.
+
+## 2026-12-12: fault block gets phase-to-phase options
+
+`ph` 4 to 6. Two single-phase faults were not a substitute: they tie both phases to ground
+(a different fault, with both voltages near zero). Where there is no second phase the block
+reports an error and does not silently apply nothing.

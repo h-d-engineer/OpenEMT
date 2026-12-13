@@ -367,6 +367,34 @@ console.log('SLG status:', els_stubs.stat.textContent);
  record('line','SLG: faulted phase collapses, healthy ride through + asymmetry', okA&&okBC&&dpk>5);
 }
 
+// ---- phase-to-phase fault (phase 4-6), against closed form ----
+// Source E behind Rs + R + jwL, then a fault of Rf between two phases. With no
+// path to ground, If = Eab/(2Z+Rf), the two faulted phases sit at
+// Ea - Z*If and Eb + Z*If, and the third never notices. An LLG fault (two
+// single-phase faults) would put both near zero instead.
+{
+ const E=277,f=60,Rs=0.2,R=0.1,L=2,Rf=0.4,X=2*Math.PI*f*L*1e-3,Zr=Rs+R;
+ const ph=d=>({re:E*Math.cos(d*Math.PI/180),im:E*Math.sin(d*Math.PI/180)}),Ep=[ph(0),ph(-120),ph(120)];
+ const rows=[4,5,6].map(sel=>{
+  S.blocks=[{id:1,type:'src',x:0,y:0,params:{Vrms:E,f,Rs}},{id:2,type:'gnd',x:0,y:0,params:{}},
+   {id:3,type:'line',x:0,y:0,params:{R,L,Rm:0,Lm:0,C:0}},{id:4,type:'fault',x:0,y:0,params:{Rf,ton:20,toff:150,ph:sel}},
+   {id:5,type:'probe',x:0,y:0,params:{}}];
+  S.wires=[{a:[1,0],b:[2,0]},{a:[1,1],b:[3,0]},{a:[3,1],b:[4,0]},{a:[5,0],b:[3,1]}]; S.vconv='ph';
+  const r=simulate(3,250,null,20,0); if(r.err) return {sel,ok:false,txt:r.err};
+  const rms=(v,end)=>{const x=v.filter((_,i)=>r.t[i]>=end-50&&r.t[i]<end);return Math.sqrt(x.reduce((q,y)=>q+y*y,0)/x.length);};
+  const i=sel-4,j=(i+1)%3,Dr=2*Zr+Rf,Di=2*X,n=Dr*Dr+Di*Di,dr=Ep[i].re-Ep[j].re,di=Ep[i].im-Ep[j].im;
+  const Ir=(dr*Dr+di*Di)/n,Ii=(di*Dr-dr*Di)/n,ZIr=Zr*Ir-X*Ii,ZIi=Zr*Ii+X*Ir,want=[E,E,E];
+  want[i]=Math.hypot(Ep[i].re-ZIr,Ep[i].im-ZIi); want[j]=Math.hypot(Ep[j].re+ZIr,Ep[j].im+ZIi);
+  const got=[0,1,2].map(p=>rms(r.vp[0][p],150)),back=[0,1,2].map(p=>rms(r.vp[0][p],250));
+  return {sel,ok:got.every((g,p)=>Math.abs(g/want[p]-1)<0.002)&&back.every(b=>Math.abs(b/E-1)<0.002),
+   txt:got.map(g=>g.toFixed(1)).join('/')+' V, closed form '+want.map(g=>g.toFixed(1)).join('/')+' V, after clearing '+back.map(g=>g.toFixed(1)).join('/')};
+ });
+ for(const q of rows) console.log('fault '+['AB','BC','CA'][q.sel-4]+' (A/B/C):',q.txt,q.ok?'PASS':'FAIL');
+ const e1=simulate(1,20,null,50,0).err||''; // no second phase there: refused, not ignored
+ console.log('fault phase to phase refused in 1-ph mode:',/phase to phase/.test(e1)?'PASS':'FAIL');
+ record('fault','phase to phase (AB, BC, CA) vs closed form, clears; refused without a second phase',rows.every(q=>q.ok)&&/phase to phase/.test(e1));
+}
+
 // ---- showcase example: all blocks at once (also a pivoting-LU regression test) ----
 {
  const ex=JSON.parse(fs.readFileSync('examples/showcase.json','utf8'));
@@ -4536,10 +4564,40 @@ console.log('gfm status:', els_stubs.stat.textContent);
   });
   for (const q of rows) console.log('pfc reconnection, ' + (q.ph ? 'lateral ' + 'ABC'[q.ph - 1] : '3-phase') + ': ' + q.txt + ' ' + (q.ok ? 'PASS' : 'FAIL'));
   // a file saved before these params existed must run as it does after a re-save
-  const D = Object.fromEntries(Object.keys(set).map(k => [k, global.__DEFS.pfc.params[k].v])), a = trace(0, {}), b = trace(0, D);
+  const D = Object.fromEntries([...Object.keys(set), 'Tff'].map(k => [k, global.__DEFS.pfc.params[k].v])), a = trace(0, {}), b = trace(0, D);
   const same = !a.err && !b.err && a.i.every((x, k) => x === b.i[k]) && a.i.some(x => x > 1);
   console.log('pfc reconnection: absent params equal their defaults', same ? 'PASS' : 'FAIL');
   record('pfc', 'reconnection: separate threshold, delay, walk-in ramp, restarted by a second dip; battery fills the gap (3-ph and lateral)', rows.every(q => q.ok) && same);
+ }
+
+ // --- pfc voltage filter (SPEC §2). A 3-phase block at full load behind 15% of
+ // inductance with its 5% input filter. Dividing by the raw V² holds the power
+ // constant at every frequency, a negative resistance that rings with those two;
+ // with Tff = 5 ms the same bus is quiet. Quiet = the DC link at Vref, AC power
+ // equal to DC power, and the squared amplitude flat. Both halves are asserted,
+ // so the case is known to be one the filter is needed for.
+ {
+  const E = 277, P = 12500, Z = 3 * E * E / P, w = 2 * Math.PI * 60, R = 384 * 384 / P;
+  const run = Tff => {
+   const r = load({ B: [{ id: 1, type: 'src', x: 0, y: 0, params: { Vrms: E, f: 60, Rs: 0.01 * Z } }, G(2),
+     { id: 3, type: 'line', x: 0, y: 0, params: { R: 0, L: 0.15 * Z / w * 1e3, Rm: 0, Lm: 0, C: 0 } },
+     { id: 4, type: 'rlc', x: 0, y: 0, params: { R: 0.1 * Z, L: -1, C: 0.05 / (w * Z) * 1e6 } }, G(5),
+     { id: 6, type: 'pfc', x: 0, y: 0, params: { Vref: 384, Imax: 1.3 * P / 384, kp: 0.3, ki: 13, Vac: E, tgrid: -1, rev: 0, f: 60, Tff } },
+     { id: 7, type: 'cap', x: 0, y: 0, params: { C: 3390 } }, G(8), { id: 9, type: 'rlc', x: 0, y: 0, params: { R, L: -1, C: -1 } }, G(10),
+     { id: 11, type: 'probe', x: 0, y: 0, params: {} }, { id: 12, type: 'probe', x: 0, y: 0, params: {} }],
+    W: [{ a: [1, 0], b: [2, 0] }, { a: [1, 1], b: [3, 0] }, { a: [3, 1], b: [6, 0] }, { a: [4, 0], b: [6, 0] }, { a: [4, 1], b: [5, 0] },
+     { a: [6, 1], b: [7, 0] }, { a: [7, 1], b: [8, 0] }, { a: [6, 1], b: [9, 0] }, { a: [9, 1], b: [10, 0] }, { a: [11, 0], b: [6, 0] }, { a: [12, 0], b: [6, 1] }] }, 3, 800);
+   if (r.err) return { err: r.err };
+   const id = n => r.probeMeta.findIndex(m => m.id === n), v = r.vp[id(11)], dc = r.vp[id(12)][0], k0 = r.t.findIndex(t => t >= 700), n = r.t.length;
+   const i3 = r.ic[r.curMeta.findIndex(m => m.id === 3)], i4 = r.ic[r.curMeta.findIndex(m => m.id === 4)];
+   let lo = 1e99, hi = 0, pac = 0, pdc = 0;
+   for (let k = k0; k < n; k++) { let q = 0; for (let p = 0; p < 3; p++) { q += v[p][k] ** 2; pac += v[p][k] * (i3[p][k] - i4[p][k]); } pdc += dc[k] ** 2 / R; lo = Math.min(lo, q); hi = Math.max(hi, q); }
+   return { rip: (hi - lo) / hi, vdc: dc[n - 1], bal: pac / pdc - 1 };
+  };
+  const off = run(0), on = run(5), ok = !on.err && on.rip < 0.005 && Math.abs(on.vdc - 384) < 1 && Math.abs(on.bal) < 0.01, bad = !!off.err || off.rip > 0.1;
+  const txt = q => q.err ? 'diverges' : 'V² ripple ' + (100 * q.rip).toFixed(1) + '%, link ' + q.vdc.toFixed(0) + ' V, P_ac/P_dc ' + (1 + q.bal).toFixed(4);
+  console.log('pfc on a weak bus: filtered', txt(on), ok ? 'PASS' : 'FAIL', '; unfiltered', txt(off), bad ? 'PASS (rings, as expected)' : 'FAIL (case too easy to test the filter)');
+  record('pfc', '3-ph voltage filter: quiet on a weak bus where the unfiltered draw rings', ok && bad);
  }
 }
 
@@ -5038,6 +5096,45 @@ console.log('gfm status:', els_stubs.stat.textContent);
   console.log('datacenter_distributed: pcc/480/ITE pre, fault, pcc/480/ITE post =',got.map(x=>x.toFixed(4)).join(' '),'pu; independent',ref.map(x=>x.toFixed(4)).join(' '),'(0.5%)',okV?'PASS':'FAIL',
    '; contactors',trips.join(','),okT?'PASS':'FAIL','; DC links never below',low.toFixed(0),'V, back to 384',okD?'PASS':'FAIL','; battery carries the fault, grid takes it back',okH?'PASS':'FAIL','; rectifiers start at',st.map(k=>r.t[k].toFixed(0)).join('/'),'ms and follow the ramp',okR?'PASS':'FAIL');
   record('fixture:datacenter_distributed','1 GW site rides through on rack batteries; voltages vs independent phasors; load returns to the grid after the set delay and ramp',okV&&okT&&okD&&okH&&okR);
+ }
+}
+
+// ---- datacenter_mixed: a 900 MW campus of four different blocks after PNNL's
+// DML_DC4_Mixed, through a 100 ms phase-to-phase fault. Two independent
+// references: a separate three-phase phasor program (no OpenEMT code in it), and
+// PNNL's own PSCAD curves, digitized from report figure 59. The battery plant
+// is still swinging at the end of the fault, so the fault comparison with the
+// phasor program is made on a copy without it.
+{
+ const run=(Tms,drop)=>{
+  const ex=JSON.parse(fs.readFileSync('examples/datacenter_mixed.json','utf8')), bus=n=>ex.blocks.find(b=>b.type==='bus'&&b.params.name===n).id;
+  if(drop){ const mv=bus('Block D 34.5 kV'), g=ex.blocks.filter(b=>b.type==='gfm').pop().id, tx=ex.wires.map(q=>q.b[0]===g?q.a[0]:q.a[0]===g?q.b[0]:0).find(i=>ex.blocks.some(b=>b.id===i&&b.type==='xfmr3'));
+   if(!tx||!ex.wires.some(q=>q.a[0]===mv&&q.b[0]===tx)) return {err:'battery plant not found'};
+   ex.blocks=ex.blocks.filter(b=>b.id!==g&&b.id!==tx); ex.wires=ex.wires.filter(q=>![q.a[0],q.b[0]].some(i=>i===g||i===tx)); }
+  S.blocks.length=0; S.wires.length=0; S.vconv=ex.vconv||'ph'; S.blocks.push(...ex.blocks); S.wires.push(...ex.wires);
+  const r=simulate(3,Tms||ex.sim.duration,null,ex.sim.dtUs,250); if(r.err) return r;
+  const V=id=>r.vp[r.probeMeta.findIndex(m=>m.id===id)], I=id=>r.ic[r.curMeta.findIndex(m=>m.id===id)], idx=ms=>r.t.findIndex(t=>t>=ms);
+  const rms=(n,base,end)=>{const v=V(bus(n)),e=idx(end);return [0,1,2].map(p=>{let q=0;for(let k=e-200;k<e;k++)q+=v[p][k]**2;return Math.sqrt(q/200)/(base/Math.sqrt(3));});};
+  const mv=V(bus('MV 34.5 kV')), P=(k,ms)=>{const b=bus('Block '+k+' 34.5 kV'),i=I(ex.wires.find(q=>q.b[0]===b&&ex.blocks.find(x=>x.id===q.a[0]).type==='line').a[0]),m=idx(ms);let q=0;for(let j=m-100;j<m+100;j++)for(let p=0;p<3;p++)q+=mv[p][j]*i[p][j];return q/200/1e6;};
+  return {r,ex,rms,P,I,idx};
+ };
+ const a=run(), b=run(720,true);
+ if(a.err||b.err){ console.log('datacenter_mixed error:',a.err||b.err,'FAIL'); record('fixture:datacenter_mixed','mixed campus',false); }
+ else {
+  const nodes=[['PCC 230 kV',230e3],['MV 34.5 kV',34500],['Block A 480 V',480],['Block B 480 V',480],['Block C ITE 240 V',240*Math.sqrt(3)]];
+  const ref={pre:[1.0575,1.0630,1.0568,1.0568,1.0511],post:[1.0883,1.0956,0,1.0897,1.0845],
+   fault:[[0.5621,0.5811,1.0796],[0.9419,0.2193,0.9562],null,[1.0911,0.5659,0.5895],[0.9450,0.9227,0.2187]]};
+  let worst=0; const cmp=(g,x)=>{worst=Math.max(worst,x===0?Math.abs(g):Math.abs(g/x-1));};
+  nodes.forEach(([n,v],k)=>{ a.rms(n,v,599).forEach(g=>cmp(g,ref.pre[k])); a.rms(n,v,a.ex.sim.duration-1).forEach(g=>cmp(g,ref.post[k])); if(ref.fault[k]) b.rms(n,v,699).forEach((g,p)=>cmp(g,ref.fault[k][p])); });
+  const okV=worst<0.005;
+  // PNNL figure 59, MW, at ms after the fault starts (its 3.0 s is our 600 ms)
+  const at=[-100,200,300,500,1000,1500,2000,2500,4000], pnnl={A:[156,6,6,6,6,6,6,6,6],B:[156,33,37,51,77,100,124,148,166],C:[289,215,216,221,234,245,249,259,286]}, tol={A:8,B:15,C:26};
+  const dev=Object.keys(pnnl).map(k=>[k,Math.max(...at.map((ms,j)=>Math.abs(a.P(k,600+ms)-pnnl[k][j])))]), okP=dev.every(([k,d])=>d<tol[k]);
+  // which rectifiers stopped: both UPS, one phase of three in block C, all of D
+  const pf=a.ex.blocks.filter(q=>q.type==='pfc').map(q=>a.I(q.id)[0]), stop=pf.map(v=>{const i=a.idx(601),j=a.idx(750);return v.slice(i,j).some(x=>x===0);}), back=pf.map(v=>v[v.length-1]>1e5);
+  const okR=JSON.stringify(stop)==='[true,true,false,false,true,true]'&&JSON.stringify(back)==='[false,true,true,true,true,false]';
+  console.log('datacenter_mixed: 5 buses, 3 phases, before/during/after the fault vs independent phasors, worst',(100*worst).toFixed(2)+'%',okV?'PASS':'FAIL','; block power vs PNNL figure 59, worst',dev.map(([k,d])=>k+' '+d.toFixed(0)).join(', '),'MW',okP?'PASS':'FAIL','; rectifiers stopped',stop.map(x=>+x).join(''),'and back',back.map(x=>+x).join(''),okR?'PASS':'FAIL');
+  record('fixture:datacenter_mixed','four-block campus: voltages vs independent phasors; block A, B, C power vs PNNL published curves; one phase of block C stops',okV&&okP&&okR);
  }
 }
 

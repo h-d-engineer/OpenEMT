@@ -233,6 +233,14 @@ function buildNodes(nph) {
       ': it is modeled across the whole phase set. Move it to the 3-phase side of the tap.' };
   }
 
+  // a phase-to-phase fault needs two phases at its node
+  const badLL = S.blocks.find(b => b.type === 'fault' && +b.params.ph >= 4 &&
+    !(nph === 3 && nid(b, 0) >= 0 && type[nid(b, 0)] === 'ac' && phs[nid(b, 0)] < 0));
+  if (badLL) {
+    return { err: 'Fault #' + badLL.id + ' is set phase to phase (phase = ' + badLL.params.ph +
+      '), which needs a 3-phase AC node in 3-ph mode. Use phase 0 to 3 here, or move the fault.' };
+  }
+
   // per-node unknown counts, node-major offsets
   const cnt = new Array(nn), off = new Array(nn);
   let D = 0, nAC = 0, nDC = 0, n1ph = 0;

@@ -367,6 +367,7 @@ came from. Thirteen curated cases ship in [`examples/`](examples/), each with it
 | `central_ups`, `central_ups_sag` | a data-center UPS riding through a utility trip and, separately, a grid fault |
 | `datacenter_simple` | a 1 GW cryptomining site that trips on a 230 kV fault and leaves the bus at 1.18 pu |
 | `datacenter_distributed` | the same 1 GW site with rack batteries: cooling trips, the servers ride through and return to the grid |
+| `datacenter_mixed` | a 900 MW campus of four different blocks through a phase-to-phase fault, compared with PNNL's published curves |
 | `ieee9bus`, `ieee39bus` | the WSCC 9-bus and IEEE 39-bus New England benchmarks, from primary sources |
 | `iec60909_hv_network`, `ieee_harmonics_14bus` | PSS/E RAW imports checked against the source cases' own bus voltages (load-flow only, deliberately) |
 | `radial_feeder` | the gentlest starting point: a feeder, three transformers, one breaker trip |
@@ -535,7 +536,7 @@ SOC ramping down once it carries the load.
 ## Validation
 
 `node smoke_test.js` runs every block in canned circuits headless and checks
-the results against analytical or independent-solver references (146 checks,
+the results against analytical or independent-solver references (149 checks,
 per-block PASS/FAIL summary). [`VALIDATION.md`](VALIDATION.md) is the
 manifest: per-block checks, reference types, tolerances, and the rationale
 for each tolerance band. Every new block ships with its checks appended to

@@ -121,6 +121,10 @@ order.
 - **Diode rectifier block** (six-pulse and single-phase) for motor-drive front ends:
   the pump and fan loads in the PNNL data center cases are resistors without it, so
   they carry no harmonics and no DC-link hold-up.
+- **Power smoothing for a battery plant** (`gfm` or `gfl`): follow a measured load so that
+  the grid sees a slow change. It is the one part of PNNL's mixed campus that
+  `datacenter_mixed` lacks, and it is why block D differs after the fault. Screen it first:
+  inverter control is one of the areas the IP rule singles out.
 
 - **Grid-following (GFL) solar as its own current-source primitive**, with a PLL
   and momentary-cessation behavior. Deferred once already as "phase 2" when the

@@ -147,11 +147,13 @@ reference type from the list above.
 | `hvdc` | scheduled transfer + link regulation + reversal | analytical | 3%; 3%; 1% |
 | `wt4` | cubic tracking + rating cap + gust + Q dispatch | analytical | 2%; 6% Q |
 | `pfc` (reconnection) | separate shutdown and reconnection thresholds, delay and walk-in ramp: no start on a partial recovery or a healthy spell shorter than the delay, a dip restarts both, a running block rides a sag above its own threshold, the battery fills the gap; 3-phase and each lateral phase; absent parameters run as their defaults | analytical | starts within 25 ms after the delay; ramp current within 0.1 A of Imax·t/Tramp |
+| `pfc` (voltage filter) | 3-phase block behind 15% inductance with a 5% input filter: quiet with `Tff` = 5 ms, P_ac = P_dc; the unfiltered draw must ring there, or the case proves nothing | analytical | V² ripple <0.5% (measured 0.0%; unfiltered >10%); power within 1% |
 | `pfc` | reverse-mode -Imax export + AC phasor + SOC drain | analytical | 1% |
 | `batt` | CC charge (bus, Ichg, SOC slope); depletion (SOC->0, charge balance) | analytical / self-consistency | 2%; 3% |
 | `dcdc` | CV mode (Vref, out/in power balance); CC mode (I0, V=I0*R, balance) | analytical | 2% |
 | `pv` | I-V curve datasheet points + peak near Vmpp; MPPT convergence; irradiance scaling | analytical | 1%; 3% |
 | `cpl` | DC constant-power load: I=P/V + battery power balance | analytical | 2% |
+| `fault` (phase to phase) | AB, BC and CA through an RL source: both faulted phases and the healthy one, recovery after clearing; refused in 1-ph mode | analytical | 0.2% |
 | `fault` | fault-on divider + recovery; fault-on \|V\| against an independent 2-node nodal solve that performs neither the series (Rs+Rl) nor the parallel (Rf\|\|R) hand reduction the closed form needs | analytical / independent-solver | 2%; 5%; nodal <2% vs sim, <0.1% vs closed form |
 | `bus` | multi-wire junction == direct wiring; auto-monitor meta + signal == probe; single-tap anchor | analytical / self-consistency | 0.01%; 1e-9 V |
 | `svc` | droop line + lift + SVC/STATCOM ceiling | analytical | 1%; 0.5% |
@@ -186,6 +188,7 @@ steady state of the file; they guard wiring typos and cross-block regressions.
 | `fixture:central_ups` | `examples/central_ups.json` | UPS trip blackout + 360 V battery catch + IT ride-through |
 | `fixture:central_ups_sag` | `examples/central_ups_sag.json` | sag ~24% retained + DC handoff + IT >95% (case-study numbers) |
 | `fixture:datacenter_simple` | `examples/datacenter_simple.json` | 230 kV, 480 V and ITE voltages before, during and after the fault within 0.5% of an independent phasor solve; all four contactors trip on undervoltage; DC links hold 384 V, then discharge; over a sweep of sag depths, no DC link survives behind an open contactor |
+| `fixture:datacenter_mixed` | `examples/datacenter_mixed.json` | voltages at five buses, per phase, before, during and after a phase-to-phase fault within 0.5% of an independent three-phase phasor solve; power of blocks A, B and C at nine instants before and after the fault within 8, 15 and 26 MW of PNNL's published PSCAD curves (digitized from report figure 59); exactly one of block C's three rectifiers stops |
 | `fixture:datacenter_distributed` | `examples/datacenter_distributed.json` | 230 kV, 480 V and ITE voltages before and after the fault, and 230 kV during it, within 0.5% of an independent phasor solve; the three cooling and support contactors trip on undervoltage; DC links stay above 80% and return to 384 V; the batteries carry the full load during the fault and nothing before or at the end; each rectifier waits out its delay and follows its ramp within 0.5% |
 
 | `example:power-flow` | every file in `examples/` | a case saved with Init from PF on must actually solve; every energized bus label reads 0.85 to 1.15 pu (catches a wrong voltage base) |

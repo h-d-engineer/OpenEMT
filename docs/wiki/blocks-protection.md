@@ -267,7 +267,8 @@ accumulator.
 
 A switched resistance `Rf` to ground that applies at `ton` and clears at `toff`
 (`-1` = never). `ph` picks the faulted phases: 0 = all three (ABC to ground),
-1, 2, 3 = phase A, B or C to ground.
+1, 2, 3 = phase A, B or C to ground, 4, 5, 6 = A to B, B to C, C to A with no
+connection to ground. Phase-to-phase faults need a 3-phase node.
 
 **Terminals.** One, to the faulted node (ground is implicit).
 
@@ -289,9 +290,10 @@ transformer that couples phases; otherwise each phase is independent.
 | `Rf` | R fault (Ω) | 0.05 |
 | `ton` | t on (ms) | 60 |
 | `toff` | t off (ms) | -1 |
-| `ph` | phase (0=ABC,1=A,2=B,3=C) | 0 |
+| `ph` | phase (0=ABC,1=A,2=B,3=C,4=AB,5=BC,6=CA) | 0 |
 
 **What the test suite checks** (from [VALIDATION.md](../../VALIDATION.md#per-block-manifest)):
 
+- (phase to phase): AB, BC and CA through an RL source: both faulted phases and the healthy one, recovery after clearing; refused in 1-ph mode (reference: analytical; tolerance: 0.2%)
 - fault-on divider + recovery; fault-on \|V\| against an independent 2-node nodal solve that performs neither the series (Rs+Rl) nor the parallel (Rf\|\|R) hand reduction the closed form needs (reference: analytical / independent-solver; tolerance: 2%; 5%; nodal <2% vs sim, <0.1% vs closed form)
 <!-- END generated:fault -->

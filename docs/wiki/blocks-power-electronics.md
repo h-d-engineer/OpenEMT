@@ -34,6 +34,11 @@ both. The defaults, 0.5 pu twice and no delay or ramp, restart at once. The firs
 of a run is always immediate. A battery that should fill the gap needs a `Vref` slightly
 below the rectifier's.
 
+**On a weak bus, set `Tff`.** A 3-phase block behind a transformer of its own size can make
+its AC bus ring, because it holds its power constant at every frequency. `Tff` = 5 ms
+filters the voltage it divides by and stops that, as the controllers of real supplies do.
+Give the AC side an input filter too (a series RC of about 5%). The default, 0, is no filter.
+
 **Terminals.** Two. Terminal 0 is the AC input (3-phase, or a single-phase
 lateral through a `tap`); terminal 1 is DC+. The DC return is through ground. In
 1-phase mode terminal 0 is unused and it is a DC source only.
@@ -41,7 +46,8 @@ lateral through a `tap`); terminal 1 is DC+. The DC return is through ground. In
 **Typical use.** The front end of a UPS or a data-centre power train
 ([central_ups](example-central_ups.md),
 [central_ups_sag](example-central_ups_sag.md)), rack power supplies
-([datacenter_distributed](example-datacenter_distributed.md)), and grid export from a DC
+([datacenter_distributed](example-datacenter_distributed.md),
+[datacenter_mixed](example-datacenter_mixed.md)), and grid export from a DC
 microgrid.
 
 **Limitations.** Lossless, unity power factor, balanced draw, no harmonics. Its
@@ -70,12 +76,14 @@ AC draw is invisible to the power flow.
 | `Vrec` | reconnect above (pu) | 0.5 |
 | `Trec` | reconnect delay (ms) | 0 |
 | `Tramp` | walk-in ramp (ms) | 0 |
+| `Tff` | V² filter (ms, 3-ph) | 0 |
 
 **What the test suite checks** (from [VALIDATION.md](../../VALIDATION.md#per-block-manifest)):
 
 - (lateral): single-phase AC side: P_ac = P_dc, unity pf, terminal bounded below source (catches the pre-fix +/-53 kV runaway), phase-independent (reference: analytical; tolerance: <2% (measured 0.00%); pf >0.99 (measured 1.0000))
 - (loss of supply): breaker opens upstream of a running block beside a capacitor: AC bus and DC link die (they used to settle at 522 V, 90 Hz and 384 V DC), then the block restarts on reclose; each lateral phase and the 3-phase path (reference: analytical; tolerance: AC <1 V, DC <5 V; after reclose AC within 6 V, DC within 2 V)
 - (reconnection): separate shutdown and reconnection thresholds, delay and walk-in ramp: no start on a partial recovery or a healthy spell shorter than the delay, a dip restarts both, a running block rides a sag above its own threshold, the battery fills the gap; 3-phase and each lateral phase; absent parameters run as their defaults (reference: analytical; tolerance: starts within 25 ms after the delay; ramp current within 0.1 A of Imax·t/Tramp)
+- (voltage filter): 3-phase block behind 15% inductance with a 5% input filter: quiet with `Tff` = 5 ms, P_ac = P_dc; the unfiltered draw must ring there, or the case proves nothing (reference: analytical; tolerance: V² ripple <0.5% (measured 0.0%; unfiltered >10%); power within 1%)
 - reverse-mode -Imax export + AC phasor + SOC drain (reference: analytical; tolerance: 1%)
 <!-- END generated:pfc -->
 

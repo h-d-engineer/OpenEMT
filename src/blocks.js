@@ -272,7 +272,10 @@ const DEFS = {
       // falls back to the same numbers, so a file without them runs the same
       // before and after a re-save.
       Vuv: { v: 0.5, l: 'shutdown below (pu)' }, Vrec: { v: 0.5, l: 'reconnect above (pu)' },
-      Trec: { v: 0, l: 'reconnect delay (ms)' }, Tramp: { v: 0, l: 'walk-in ramp (ms)' }
+      Trec: { v: 0, l: 'reconnect delay (ms)' }, Tramp: { v: 0, l: 'walk-in ramp (ms)' },
+      // 3-phase AC side only: low-pass on the V² the draw is divided by (SPEC §2).
+      // 0 = none, the behavior of files saved before it existed.
+      Tff: { v: 0, l: 'V² filter (ms, 3-ph)' }
     },
     terms: [[0, 26], [84, 26]] // term 0 = AC in (3-ph or 1-ph lateral) / unused in 1-ph mode; term 1 = DC+ out
   },
@@ -313,7 +316,7 @@ const DEFS = {
   },
   fault: {
     w: 60, h: 44, label: 'Fault',
-    params: { Rf: { v: 0.05, l: 'R fault (Ω)' }, ton: { v: 60, l: 't on (ms)' }, toff: { v: -1, l: 't off (ms)' }, ph: { v: 0, l: 'phase (0=ABC,1=A,2=B,3=C)' } },
+    params: { Rf: { v: 0.05, l: 'R fault (Ω)' }, ton: { v: 60, l: 't on (ms)' }, toff: { v: -1, l: 't off (ms)' }, ph: { v: 0, l: 'phase (0=ABC,1=A,2=B,3=C,4=AB,5=BC,6=CA)' } },
     terms: [[30, 0]]
   },
   tap: {
@@ -542,8 +545,13 @@ function makeElements(topo, dt, p, nph) {
     const nphB = bph >= 0 ? 1 : nph;
     if (nph === 3 && isCoupled(b) && !dcb) return; // spanning coupled line
     if (isPiLine(b)) return; // spanning PI (RLC) line — see makePiLines
-    if (b.type === 'fault' && !dcb && +(b.params.ph || 0) !== 0 && +b.params.ph - 1 !== p) return;
-    const n1 = topo.gIdx(b, 0, p), n2 = getTerms(b).length > 1 ? topo.gIdx(b, 1, p) : -1;
+    // fault ph: 0 = every phase to ground, 1-3 = one phase to ground, 4-6 =
+    // phase to phase (AB, BC, CA) with no ground path: one switch, built on the
+    // leading phase. buildNodes refuses 4-6 anywhere but on a 3-phase node.
+    const fph = b.type === 'fault' && !dcb ? Math.round(+b.params.ph || 0) : 0, fLL = fph >= 4 && fph <= 6;
+    if (fph !== 0 && (fLL ? fph - 4 : fph - 1) !== p) return;
+    const n1 = topo.gIdx(b, 0, p);
+    const n2 = fLL ? topo.gIdx(b, 0, (p + 1) % 3) : getTerms(b).length > 1 ? topo.gIdx(b, 1, p) : -1;
 
     if (b.type === 'src') {
       const G = 1 / b.params.Rs;
@@ -1104,7 +1112,8 @@ function makeElements(topo, dt, p, nph) {
     }
 
     if (b.type === 'brk' || b.type === 'fault') {
-      // both are conductance switches; fault = switch to ground through Rf,
+      // both are conductance switches; fault = switch to ground (or to another
+      // phase, ph 4-6) through Rf,
       // applied at ton, cleared at first current zero after toff (like a breaker)
       const isFault = b.type === 'fault';
       const P = b.params;
@@ -1120,7 +1129,7 @@ function makeElements(topo, dt, p, nph) {
         for (let i = 2; i <= nOps; i++) sched.push({ tc: +P['tclose' + i], to: +P['topen' + i] });
       }
       arr.push({
-        b, n1, n2: isFault ? -1 : n2, kind: 'brk',
+        b, n1, n2, kind: 'brk', // one-terminal fault: n2 is ground, or the other phase
         gon: isFault ? 1 / b.params.Rf : GON, goff: GOFF,
         tc: isFault ? b.params.ton : sched[0].tc,
         to: isFault ? b.params.toff : sched[0].to,
@@ -3688,6 +3697,7 @@ function makePFCs(topo, dt, nph) {
     const uvOff = +P.Vuv > 0 ? +P.Vuv : 0.5, uvOn = Math.max(uvOff, +P.Vrec > 0 ? +P.Vrec : 0.5);
     const Trec = +P.Trec > 0 ? P.Trec / 1000 : 0, Tramp = +P.Tramp > 0 ? P.Tramp / 1000 : 0;
     const vNom = Math.SQRT2 * vPh(P.Vac, nphB);
+    const Tff = +P.Tff > 0 ? P.Tff / 1000 : 0;
     arr.push({
       b, kind: 'pfc', cur: 0, integ: 0, icmd: 0, kdraw: 0, vac: new Array(Math.max(1, nAC)).fill(0),
       // 1-ph only: own frame clock + one-cycle phasor extraction (see update)
@@ -3703,6 +3713,7 @@ function makePFCs(topo, dt, nph) {
       // the delay and ramp apply, so the cold start of a run is immediate),
       // time the voltage has been healthy while stopped, ramp position 0..1
       run: false, armed: false, tOK: 0, lim: 1,
+      v2f: 0, // filtered V² (3-ph, Tff > 0)
       Vre: 0, Vim: 0,
       inject(I, be) {
         if (dc >= 0) I[dc] += this.icmd;
@@ -3787,6 +3798,7 @@ function makePFCs(topo, dt, nph) {
         this.run = go;
         if (!go) {
           this.icmd = 0; this.integ = 0; this.kdraw = 0; this.cur = 0;
+          this.v2f = v2; // stopped: follow the voltage, so a restart begins on it
           this.Ire = 0; this.Iim = 0; this.on = 0;
           // keep the frame clock advancing while shut down, so the phasor is
           // still aligned with the grid when it recovers
@@ -3821,7 +3833,11 @@ function makePFCs(topo, dt, nph) {
           if (this.th > 2 * Math.PI) this.th -= 2 * Math.PI;
         } else {
           // kdraw·Σv² = P: 3-ph gives 2P/(3·v2) (unchanged pre-existing path)
-          this.kdraw = ac && v2 > 1 ? (2 * vdc * this.icmd) / (nAC * v2) : 0;
+          // Divided by the raw v2 the draw holds power constant at every
+          // frequency, a negative resistance that rings with the inductance of
+          // a weak bus. Filtered, it is a plain conductance above 1/Tff.
+          this.v2f = Tff > h ? this.v2f + (v2 - this.v2f) * h / Tff : v2;
+          this.kdraw = ac && this.v2f > 1 ? (2 * vdc * this.icmd) / (nAC * this.v2f) : 0;
         }
         this.cur = this.icmd;
       }
