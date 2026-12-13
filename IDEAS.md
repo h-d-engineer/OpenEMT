@@ -121,10 +121,6 @@ order.
 - **Diode rectifier block** (six-pulse and single-phase) for motor-drive front ends:
   the pump and fan loads in the PNNL data center cases are resistors without it, so
   they carry no harmonics and no DC-link hold-up.
-- **Reconnection logic for `pfc`**: a separate voltage threshold, a delay and a current
-  ramp after an undervoltage shutdown. The block restarts at once above 0.5 pu, so in
-  `datacenter_distributed` the speed of the load's return comes from the gains of the
-  rectifier and battery controllers, not from a setting the user can see.
 
 - **Grid-following (GFL) solar as its own current-source primitive**, with a PLL
   and momentary-cessation behavior. Deferred once already as "phase 2" when the

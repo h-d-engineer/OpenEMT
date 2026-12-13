@@ -146,6 +146,7 @@ reference type from the list above.
 | `im` | steady slip + stator Irms vs equivalent circuit; DOL start band | analytical / self-consistency | 2% |
 | `hvdc` | scheduled transfer + link regulation + reversal | analytical | 3%; 3%; 1% |
 | `wt4` | cubic tracking + rating cap + gust + Q dispatch | analytical | 2%; 6% Q |
+| `pfc` (reconnection) | separate shutdown and reconnection thresholds, delay and walk-in ramp: no start on a partial recovery or a healthy spell shorter than the delay, a dip restarts both, a running block rides a sag above its own threshold, the battery fills the gap; 3-phase and each lateral phase; absent parameters run as their defaults | analytical | starts within 25 ms after the delay; ramp current within 0.1 A of Imax·t/Tramp |
 | `pfc` | reverse-mode -Imax export + AC phasor + SOC drain | analytical | 1% |
 | `batt` | CC charge (bus, Ichg, SOC slope); depletion (SOC->0, charge balance) | analytical / self-consistency | 2%; 3% |
 | `dcdc` | CV mode (Vref, out/in power balance); CC mode (I0, V=I0*R, balance) | analytical | 2% |
@@ -185,7 +186,7 @@ steady state of the file; they guard wiring typos and cross-block regressions.
 | `fixture:central_ups` | `examples/central_ups.json` | UPS trip blackout + 360 V battery catch + IT ride-through |
 | `fixture:central_ups_sag` | `examples/central_ups_sag.json` | sag ~24% retained + DC handoff + IT >95% (case-study numbers) |
 | `fixture:datacenter_simple` | `examples/datacenter_simple.json` | 230 kV, 480 V and ITE voltages before, during and after the fault within 0.5% of an independent phasor solve; all four contactors trip on undervoltage; DC links hold 384 V, then discharge; over a sweep of sag depths, no DC link survives behind an open contactor |
-| `fixture:datacenter_distributed` | `examples/datacenter_distributed.json` | 230 kV, 480 V and ITE voltages before and after the fault, and 230 kV during it, within 0.5% of an independent phasor solve; the three cooling and support contactors trip on undervoltage; DC links stay above 80% and return to 384 V; the batteries carry the full load during the fault and nothing before or after |
+| `fixture:datacenter_distributed` | `examples/datacenter_distributed.json` | 230 kV, 480 V and ITE voltages before and after the fault, and 230 kV during it, within 0.5% of an independent phasor solve; the three cooling and support contactors trip on undervoltage; DC links stay above 80% and return to 384 V; the batteries carry the full load during the fault and nothing before or at the end; each rectifier waits out its delay and follows its ramp within 0.5% |
 
 | `example:power-flow` | every file in `examples/` | a case saved with Init from PF on must actually solve; every energized bus label reads 0.85 to 1.15 pu (catches a wrong voltage base) |
 | `example:ieee39bus` | `examples/ieee39bus.json` | 147-block system: PF converges, all 39 buses inside 0.9 to 1.1 pu, all 10 machines on nominal after an undisturbed PF-initialized run |

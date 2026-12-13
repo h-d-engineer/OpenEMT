@@ -4477,3 +4477,20 @@ At 8 ohm two rectifiers drop out when the fault clears. It looked like the new
 loss-of-supply test tripping on a live source, but the code from before that test gives
 the same traces: the sag sits at 0.54 pu and the voltage angle jump pulls the one-cycle
 estimate under the 0.5 pu cut-off.
+
+## 2026-12-12: pfc reconnection: threshold, delay and walk-in ramp on the rectifier only
+
+`pfc` gets four parameters (`Vuv`, `Vrec`, `Trec`, `Tramp`; SPEC section 2). This replaces
+the statement in the `datacenter_distributed` entry above that the rectifiers have no
+reconnection delay or ramp. The ramp is on the current limit, not on power, because that
+is what the report's rectifier does and it needs no knowledge of the load. The defaults
+are the old fixed behavior and the element falls back to the same numbers when a file
+lacks them, so no saved case changes; a check compares the two.
+
+The rectifier ramps alone. The battery gets no signal and keeps a fixed target, and the
+link voltage does the sharing, which the two blocks already supported. Keep it that way:
+see the IP screening rule in CLAUDE.md before adding any ramp on the battery side.
+
+The delay and ramp do not apply to the first start of a run, which is an initialization.
+`datacenter_distributed` now uses 0.85 pu, 100 ms and 500 ms, all assumed, and runs for
+1500 ms to show the return.

@@ -23,8 +23,16 @@ side at unity power factor. `tgrid` scripts a "grid lost" trip at that time (the
 rectifier's own grid-loss protection), and an undervoltage trip happens on its
 own when the AC bus sags far enough. On a single-phase lateral the rectifier
 also stops when its AC bus no longer delivers power, for example after a breaker
-opens upstream, and tries again by itself when the supply is back. `rev = 1` lets it export DC power back to
-the AC grid.
+opens upstream, and tries again by itself when the supply is back. `rev = 1` lets
+it export DC power back to the AC grid.
+
+**Shutdown and reconnection.** The block stops when its AC voltage falls below `Vuv`.
+It starts again once the voltage has stayed above `Vrec` for `Trec`, and its current
+limit then rises from zero to `Imax` over `Tramp` (often called walk-in). The load is
+back on the grid sooner than `Tramp` when it needs less than `Imax`. A new dip restarts
+both. The defaults, 0.5 pu twice and no delay or ramp, restart at once. The first start
+of a run is always immediate. A battery that should fill the gap needs a `Vref` slightly
+below the rectifier's.
 
 **Terminals.** Two. Terminal 0 is the AC input (3-phase, or a single-phase
 lateral through a `tap`); terminal 1 is DC+. The DC return is through ground. In
@@ -32,7 +40,8 @@ lateral through a `tap`); terminal 1 is DC+. The DC return is through ground. In
 
 **Typical use.** The front end of a UPS or a data-centre power train
 ([central_ups](example-central_ups.md),
-[central_ups_sag](example-central_ups_sag.md)), and grid export from a DC
+[central_ups_sag](example-central_ups_sag.md)), rack power supplies
+([datacenter_distributed](example-datacenter_distributed.md)), and grid export from a DC
 microgrid.
 
 **Limitations.** Lossless, unity power factor, balanced draw, no harmonics. Its
@@ -57,11 +66,16 @@ AC draw is invisible to the power flow.
 | `tgrid` | grid lost (ms) | -1 |
 | `rev` | reverse (0/1) | 0 |
 | `f` | f (Hz, 1-ph window) | 60 |
+| `Vuv` | shutdown below (pu) | 0.5 |
+| `Vrec` | reconnect above (pu) | 0.5 |
+| `Trec` | reconnect delay (ms) | 0 |
+| `Tramp` | walk-in ramp (ms) | 0 |
 
 **What the test suite checks** (from [VALIDATION.md](../../VALIDATION.md#per-block-manifest)):
 
 - (lateral): single-phase AC side: P_ac = P_dc, unity pf, terminal bounded below source (catches the pre-fix +/-53 kV runaway), phase-independent (reference: analytical; tolerance: <2% (measured 0.00%); pf >0.99 (measured 1.0000))
 - (loss of supply): breaker opens upstream of a running block beside a capacitor: AC bus and DC link die (they used to settle at 522 V, 90 Hz and 384 V DC), then the block restarts on reclose; each lateral phase and the 3-phase path (reference: analytical; tolerance: AC <1 V, DC <5 V; after reclose AC within 6 V, DC within 2 V)
+- (reconnection): separate shutdown and reconnection thresholds, delay and walk-in ramp: no start on a partial recovery or a healthy spell shorter than the delay, a dip restarts both, a running block rides a sag above its own threshold, the battery fills the gap; 3-phase and each lateral phase; absent parameters run as their defaults (reference: analytical; tolerance: starts within 25 ms after the delay; ramp current within 0.1 A of Imax·t/Tramp)
 - reverse-mode -Imax export + AC phasor + SOC drain (reference: analytical; tolerance: 1%)
 <!-- END generated:pfc -->
 

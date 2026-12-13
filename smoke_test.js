@@ -4487,6 +4487,60 @@ console.log('gfm status:', els_stubs.stat.textContent);
   for (const q of runs) console.log('pfc loss of supply, ' + (q.ph ? 'lateral ' + 'ABC'[q.ph - 1] : '3-phase') + ' (on, breaker open, reclosed): ' + q.txt + ' ' + (q.ok ? 'PASS' : 'FAIL'));
   record('pfc', 'breaker opens upstream: AC bus and DC link die, then restart on reclose (lateral and 3-ph)', runs.every(q => q.ok));
  }
+
+ // --- pfc reconnection (SPEC §2): shutdown threshold, higher reconnection
+ // threshold, delay, walk-in ramp. 1 ohm of source and shunt faults make the
+ // voltage sags. Sequence (ms): 300 deep sag; 400 partial recovery to 0.62 pu,
+ // between the two thresholds; 600 healthy for only 30 of the 50 ms delay; 700
+ // healthy, so the ramp starts about 750; 800 a dip cuts the ramp short; 830
+ // healthy, ramp from zero again about 880; 1100 a sag to 0.62 pu, which a
+ // RUNNING block rides through because only Vuv applies to it. A fault opens at a current zero and
+ // a lateral measures over one cycle, hence the 25 ms window on each start;
+ // the ramp itself is timed from the start seen in the trace.
+ {
+  const set = { Vuv: 0.5, Vrec: 0.8, Trec: 50, Tramp: 100 }, Imax = 40, R = 30;
+  const ckt = (ph, extra) => {
+   const F = (id, Rf, ton, toff) => ({ id, type: 'fault', x: 0, y: 0, params: { Rf, ton, toff, ph: 0 } });
+   const B = [{ id: 1, type: 'src', x: 0, y: 0, params: { Vrms: 277, f: 60, Rs: 1 } }, G(2),
+     F(3, 0.43, 300, 400), F(4, 1.63, 300, 600), F(5, 0.43, 630, 700), F(6, 0.43, 800, 830), F(16, 1.63, 1100, 1150),
+     { id: 7, type: 'pfc', x: 0, y: 0, params: { Vref: 384, Imax, kp: 2, ki: 200, Vac: 277, tgrid: -1, rev: 0, f: 60, ...extra } },
+     { id: 8, type: 'cap', x: 0, y: 0, params: { C: 4000 } }, G(9),
+     { id: 10, type: 'rlc', x: 0, y: 0, params: { R, L: -1, C: -1 } }, G(11),
+     { id: 12, type: 'batt', x: 0, y: 0, params: { Vref: 365, Imax: 40, kp: 2, ki: 200, Ah: 100, soc0: 100, Ichg: 0 } }, G(14),
+     { id: 13, type: 'probe', x: 0, y: 0, params: {} }];
+   const W = [{ a: [1, 0], b: [2, 0] }, ...[3, 4, 5, 6, 16].map(i => ({ a: [1, 1], b: [i, 0] }))];
+   let n = [1, 1];
+   if (ph) { B.push({ id: 15, type: 'tap', x: 0, y: 0, params: { ph, Rc: 1e-4 } }); W.push({ a: n, b: [15, 0] }); n = [15, 1]; }
+   W.push({ a: n, b: [7, 0] }, { a: [7, 1], b: [8, 0] }, { a: [8, 1], b: [9, 0] }, { a: [7, 1], b: [10, 0] }, { a: [10, 1], b: [11, 0] },
+     { a: [12, 1], b: [7, 1] }, { a: [12, 0], b: [14, 0] }, { a: [13, 0], b: [7, 1] });
+   return { B, W };
+  };
+  const trace = (ph, extra) => { const r = load(ckt(ph, extra), 3, 1300); if (r.err) return { err: r.err };
+   const cur = id => r.ic[r.curMeta.findIndex(m => m.id === id)][0];
+   return { t: r.t, i: cur(7), b: cur(12), v: r.vp[0][0] }; };
+  const rows = [0, 1, 2, 3].map(ph => {
+   const q = trace(ph, set);
+   if (q.err) return { ph, ok: false, txt: 'solver error ' + q.err };
+   const at = ms => q.t.findIndex(t => t >= ms), start = ms => { let k = at(ms); while (k < q.t.length && q.i[k] === 0) k++; return k; };
+   const off = (a, b) => q.i.slice(at(a), at(b)).every(x => x === 0);
+   const k1 = start(330), k2 = start(815), t1 = q.t[k1], t2 = q.t[k2];
+   // on the ramp, below the load current: the limit is the current, and the
+   // battery supplies the rest of the load, within what the link capacitor takes
+   const ramp = [5, 10, 20, 25].map(ms => { const k = at(t2 + ms); return { i: q.i[k] - Imax * ms / 100, sum: (q.i[k] + q.b[k]) * R / q.v[k] - 1 }; });
+   const eR = Math.max(...ramp.map(x => Math.abs(x.i))), eS = Math.max(...ramp.map(x => Math.abs(x.sum)));
+   const ride = q.i.slice(at(1060)).every(x => x > 1), N = q.t.length - 1, low = Math.min(...q.v.slice(at(250)));
+   const ok = q.i[at(30)] > 1 && off(330, 745) && t1 >= 750 && t1 < 775 && off(815, 875) && t2 >= 880 && t2 < 905
+     && eR < 0.1 && eS < 0.08 && ride && low > 330 && Math.abs(q.v[N] - 384) < 2 && Math.abs(q.b[N]) < 0.1 && Math.abs(q.i[N] - 384 / R) < 0.2;
+   return { ph, ok, txt: 'starts ' + t1.toFixed(1) + ' and ' + t2.toFixed(1) + ' ms, ramp error ' + eR.toFixed(2) + ' A, battery + rectifier vs load ' + (100 * eS).toFixed(1)
+     + '%, ' + (ride ? 'rides' : 'DROPS') + ' the 0.62 pu sag, link never below ' + low.toFixed(0) + ' V, ends ' + q.v[N].toFixed(1) + ' V' };
+  });
+  for (const q of rows) console.log('pfc reconnection, ' + (q.ph ? 'lateral ' + 'ABC'[q.ph - 1] : '3-phase') + ': ' + q.txt + ' ' + (q.ok ? 'PASS' : 'FAIL'));
+  // a file saved before these params existed must run as it does after a re-save
+  const D = Object.fromEntries(Object.keys(set).map(k => [k, global.__DEFS.pfc.params[k].v])), a = trace(0, {}), b = trace(0, D);
+  const same = !a.err && !b.err && a.i.every((x, k) => x === b.i[k]) && a.i.some(x => x > 1);
+  console.log('pfc reconnection: absent params equal their defaults', same ? 'PASS' : 'FAIL');
+  record('pfc', 'reconnection: separate threshold, delay, walk-in ramp, restarted by a second dip; battery fills the gap (3-ph and lateral)', rows.every(q => q.ok) && same);
+ }
 }
 
 // ---- single-phase GFM inverter (SPEC §2), on a lateral and in 1-ph mode ----
@@ -4967,7 +5021,7 @@ console.log('gfm status:', els_stubs.stat.textContent);
   const y=z=>({re:zu[0]/z,im:-zu[1]/z}), mul=(a,b)=>({re:a.re*b.re-a.im*b.im,im:a.re*b.im+a.im*b.re}), abs=a=>Math.hypot(a.re,a.im);
   const g=1/zg+1/za+2/zb, q=1/za+2/zb, Yss=y(1/g), Yrr=y(1/q), Ysr=y(za); Yrr.im+=0.2;
   const A=mul(Yss,Yrr), D=mul(Ysr,Ysr), fault=abs(mul(Ysr,y(zg)))/abs({re:A.re-D.re,im:A.im-D.im});
-  const got=[...names.map(n=>pu(n[0],590,3,n[1])),pu('PCC 230 kV',683,1,hv),...names.map(n=>pu(n[0],1200,3,n[1]))];
+  const got=[...names.map(n=>pu(n[0],590,3,n[1])),pu('PCC 230 kV',683,1,hv),...names.map(n=>pu(n[0],ex.sim.duration,3,n[1]))];
   const ref=[0.9709,0.9509,0.9367,fault,0.9847,0.9747,0.9610];
   const okV=got.every((x,i)=>Math.abs(x/ref[i]-1)<0.005);
   const trips=r.curMeta.filter(m=>m.kind==='gtrip').map(m=>m.cause), okT=trips.length===3&&trips.every(c=>c==='27');
@@ -4977,9 +5031,13 @@ console.log('gfm status:', els_stubs.stat.textContent);
   // who carries the load: the batteries during the fault, the grid before and after
   const cur=ty=>r.curMeta.map((m,i)=>m.kind===ty?r.ic[i][0]:null).filter(Boolean), bt=cur('batt'), pf=cur('pfc'), end=r.t.length-1;
   const okH=bt.length===3&&pf.length===3&&bt.every((v,i)=>Math.abs(at(v,590))<1&&at(v,675)>1300&&at(pf[i],675)===0&&Math.abs(v[end])<1&&Math.abs(pf[i][end]-1562.5)<5);
+  // reconnection: voltage is back at 683 ms, so each rectifier waits out its
+  // delay and then follows its own ramp (read 300 ms in, below the load)
+  const ps=ex.blocks.filter(b=>b.type==='pfc').map(b=>b.params), st=pf.map(v=>r.t.findIndex((t,i)=>t>700&&v[i]>0));
+  const okR=ps.length===3&&st.every((k,i)=>r.t[k]>683.3+ps[i].Trec&&r.t[k]<683.3+ps[i].Trec+25&&Math.abs(at(pf[i],r.t[k]+300)/(ps[i].Imax*300/ps[i].Tramp)-1)<0.005);
   console.log('datacenter_distributed: pcc/480/ITE pre, fault, pcc/480/ITE post =',got.map(x=>x.toFixed(4)).join(' '),'pu; independent',ref.map(x=>x.toFixed(4)).join(' '),'(0.5%)',okV?'PASS':'FAIL',
-   '; contactors',trips.join(','),okT?'PASS':'FAIL','; DC links never below',low.toFixed(0),'V, back to 384',okD?'PASS':'FAIL','; battery carries the fault, grid takes it back',okH?'PASS':'FAIL');
-  record('fixture:datacenter_distributed','1 GW site rides through on rack batteries; voltages vs independent phasors; load returns to the grid',okV&&okT&&okD&&okH);
+   '; contactors',trips.join(','),okT?'PASS':'FAIL','; DC links never below',low.toFixed(0),'V, back to 384',okD?'PASS':'FAIL','; battery carries the fault, grid takes it back',okH?'PASS':'FAIL','; rectifiers start at',st.map(k=>r.t[k].toFixed(0)).join('/'),'ms and follow the ramp',okR?'PASS':'FAIL');
+  record('fixture:datacenter_distributed','1 GW site rides through on rack batteries; voltages vs independent phasors; load returns to the grid after the set delay and ramp',okV&&okT&&okD&&okH&&okR);
  }
 }
 

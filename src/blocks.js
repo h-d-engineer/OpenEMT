@@ -266,7 +266,13 @@ const DEFS = {
       // only used on a single-phase lateral, where v² ripples at 2f and the
       // peak estimate needs a one-cycle window (SPEC §2). Absent in files
       // saved before this param existed; the element falls back to 60 Hz.
-      f: { v: 60, l: 'f (Hz, 1-ph window)' }
+      f: { v: 60, l: 'f (Hz, 1-ph window)' },
+      // Undervoltage shutdown and reconnection (SPEC §2). The defaults are the
+      // fixed behavior the block had before these existed, and the element
+      // falls back to the same numbers, so a file without them runs the same
+      // before and after a re-save.
+      Vuv: { v: 0.5, l: 'shutdown below (pu)' }, Vrec: { v: 0.5, l: 'reconnect above (pu)' },
+      Trec: { v: 0, l: 'reconnect delay (ms)' }, Tramp: { v: 0, l: 'walk-in ramp (ms)' }
     },
     terms: [[0, 26], [84, 26]] // term 0 = AC in (3-ph or 1-ph lateral) / unused in 1-ph mode; term 1 = DC+ out
   },
@@ -3678,6 +3684,10 @@ function makePFCs(topo, dt, nph) {
     // back to 60 Hz so they load and behave exactly as before.
     const fAC = +P.f > 0 ? +P.f : 60;
     const NW = Math.max(1, Math.round(1 / (fAC * dt)));
+    // Reconnection settings. `> 0` also catches absent, blank and negative.
+    const uvOff = +P.Vuv > 0 ? +P.Vuv : 0.5, uvOn = Math.max(uvOff, +P.Vrec > 0 ? +P.Vrec : 0.5);
+    const Trec = +P.Trec > 0 ? P.Trec / 1000 : 0, Tramp = +P.Tramp > 0 ? P.Tramp / 1000 : 0;
+    const vNom = Math.SQRT2 * vPh(P.Vac, nphB);
     arr.push({
       b, kind: 'pfc', cur: 0, integ: 0, icmd: 0, kdraw: 0, vac: new Array(Math.max(1, nAC)).fill(0),
       // 1-ph only: own frame clock + one-cycle phasor extraction (see update)
@@ -3689,6 +3699,10 @@ function makePFCs(topo, dt, nph) {
       // hold-off after a trip (hold counts down from back).
       bufW: new Float64Array(NW), bufE: new Float64Array(NW), sumW: 0, sumE: 0,
       on: 0, hold: 0, back: 0,
+      // reconnection: running now, has run for one whole cycle (only then do
+      // the delay and ramp apply, so the cold start of a run is immediate),
+      // time the voltage has been healthy while stopped, ramp position 0..1
+      run: false, armed: false, tOK: 0, lim: 1,
       Vre: 0, Vim: 0,
       inject(I, be) {
         if (dc >= 0) I[dc] += this.icmd;
@@ -3765,8 +3779,13 @@ function makePFCs(topo, dt, nph) {
           this.hold = this.back;
         }
         const gridOK = !(P.tgrid >= 0 && t * 1000 >= P.tgrid) && !this.hold &&
-          (!ac || Math.sqrt(v2) >= 0.5 * Math.SQRT2 * vPh(P.Vac, nphB)); // UV shutdown
-        if (!gridOK) {
+          (!ac || Math.sqrt(v2) >= (this.run || !this.armed ? uvOff : uvOn) * vNom); // UV shutdown
+        if (this.run || !gridOK) this.tOK = 0; else this.tOK += h;
+        // the 1e-9 keeps a delay of N whole steps from taking N+1 by round-off
+        const go = gridOK && (this.run || !this.armed || this.tOK >= Trec - 1e-9);
+        if (go && !this.run) this.lim = this.armed && Tramp > 0 ? 0 : 1;
+        this.run = go;
+        if (!go) {
           this.icmd = 0; this.integ = 0; this.kdraw = 0; this.cur = 0;
           this.Ire = 0; this.Iim = 0; this.on = 0;
           // keep the frame clock advancing while shut down, so the phasor is
@@ -3775,13 +3794,20 @@ function makePFCs(topo, dt, nph) {
           return;
         }
         if (!lat || this.bcnt === NW) this.on++;
+        if (this.on >= NW) this.armed = true;
+        // Walk-in: this block's own current limit rises from 0 to Imax. Nothing
+        // is sent to a battery on the link; it fills the gap because its target
+        // sits below Vref, and the PI here stays against the limit (anti-windup)
+        // until the limit passes the load.
+        if (this.lim < 1) this.lim = Math.min(1, this.lim + h / Tramp);
+        const Imax = this.lim * P.Imax;
         const err = P.Vref - vdc;
         this.integ += P.ki * h * err;
         const raw = P.kp * err + this.integ;
         // rev=1 unlocks DC→AC export: negative icmd absorbs from the DC bus
         // and the SAME AC equation injects in-phase current (P = vdc·icmd < 0
         // makes kdraw < 0 — the unity-pf sink becomes a unity-pf source).
-        this.icmd = Math.max(+P.rev === 1 ? -P.Imax : 0, Math.min(P.Imax, raw));
+        this.icmd = Math.max(+P.rev === 1 ? -Imax : 0, Math.min(Imax, raw));
         this.integ += this.icmd - raw; // anti-windup back-calculation
         // AC draw: unity-pf sink carrying the DC power (one-step lag on v)
         if (ac && lat) {

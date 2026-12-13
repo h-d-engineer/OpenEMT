@@ -2633,6 +2633,40 @@ old instability), and the result is phase-independent. Loss of supply: a breaker
 opens upstream of a tap, capacitor and running block; AC bus and DC link must die
 on each phase, and the block must restart when the breaker recloses.
 
+#### PFC shutdown and reconnection (December 2026)
+Both AC paths share one undervoltage test on `V̂ = sqrt(v2)`, in per unit of
+`√2·V_ac`. Four parameters set what happens around it:
+```
+running:   stop when  V̂ < Vuv                          (default 0.5 pu)
+stopped:   t_ok += h while V̂ ≥ max(Vrec, Vuv), else 0  (default 0.5 pu)
+           start when t_ok ≥ Trec                       (default 0)
+started:   λ = min(1, t/Tramp),  clamp at λ·Imax        (default 0, i.e. λ = 1)
+```
+Grid loss (`tgrid`) and the loss-of-supply hold count as "not healthy", so they
+restart the delay too. Any new shutdown restarts the ramp from zero.
+
+The ramp is on the CURRENT LIMIT, which is what UPS rectifiers call walk-in. The
+load current `I_L` is therefore reached after `Tramp·I_L/Imax`, sooner at part
+load. The PI sits against the limit meanwhile and its anti-windup keeps the
+integrator there, so there is no kick when the limit passes the load. The
+rectifier tells the battery nothing: a battery with its target below `Vref`
+supplies the rest because the link would otherwise sag below that target.
+
+*Cold start.* The delay and ramp apply only after the block has run for one whole
+cycle. The start of a run is an initialization, not a recovery, and delaying it
+would only lengthen every cold-started case.
+
+*Scope.* The 3-phase path tests the instantaneous amplitude. Under an unbalanced
+sag that amplitude carries a ripple at twice the line frequency, so a delay
+shorter than half a cycle can be met between two dips; use a longer one. There is
+no delay before the shutdown.
+
+**Validated** (smoke_test.js): 3-phase and on each lateral phase, through a partial
+recovery between the thresholds, a healthy spell shorter than the delay, a dip that
+cuts the ramp short, and a sag above `Vuv` that a running block must ride through.
+The ramp current matches `Imax·t/Tramp` to the sample, and a block without these
+parameters gives the same trace as one with the defaults written out.
+
 #### Single-phase GFM inverter (July 2026 derivation)
 The GFM's electrical branch (EMF-behind-RL companion) and both control laws
 (droop, GFL PI) are per-phase already; only the P/Q MEASUREMENT assumed the
