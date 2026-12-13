@@ -16,6 +16,7 @@ sources is [examples/README.md](../../examples/README.md).
 | [central_ups_sag](example-central_ups_sag.md) | [run](https://openemt.pro/?example=central_ups_sag&pf=1&run=1) | EMT, 3-ph only | The same UPS riding through a grid fault |
 | [datacenter_simple](example-datacenter_simple.md) | [run](https://openemt.pro/?example=datacenter_simple&run=1) | EMT, 3-ph only | A 1 GW site with no UPS that trips on a fault and leaves an overvoltage |
 | [datacenter_distributed](example-datacenter_distributed.md) | [run](https://openemt.pro/?example=datacenter_distributed&run=1) | EMT, 3-ph only | The same 1 GW site with rack batteries: the servers ride through the fault |
+| [datacenter_central](example-datacenter_central.md) | [run](https://openemt.pro/?example=datacenter_central&run=1) | EMT, 3-ph only | The same 1 GW site behind central UPS, beside PNNL's meter readings |
 | [datacenter_mixed](example-datacenter_mixed.md) | [run](https://openemt.pro/?example=datacenter_mixed&run=1) | EMT, 3-ph only | A campus of four different blocks and four responses to one fault, beside PNNL's curves |
 | [single_phase_lateral](example-single_phase_lateral.md) | [run](https://openemt.pro/?example=single_phase_lateral&pf=1&run=1) | EMT, 3-ph only | A single-phase lateral and a fault on it |
 | [single_phase_gfm_lateral](example-single_phase_gfm_lateral.md) | [run](https://openemt.pro/?example=single_phase_gfm_lateral&pf=1&run=1) | EMT, 3-ph only | A single-phase inverter on one leg of a service |

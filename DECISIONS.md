@@ -4524,3 +4524,31 @@ cases and fixtures that use `pfc` or `fault`.
 `ph` 4 to 6. Two single-phase faults were not a substitute: they tie both phases to ground
 (a different fault, with both voltages near zero). Where there is no second phase the block
 reports an error and does not silently apply nothing.
+
+## 2026-12-13: datacenter_central, and what its meter readings are used for
+
+`examples/datacenter_central.json` follows `DML_DC2_Central_UPS` and completes the report's
+four site models. The report prints no curves for it, but its schematic shows meters after
+an event. Two numbers were computed from them (source voltage, UPS losses) and the other
+readings are the comparison. The transformers were not refitted to close the rest of the
+gap: the readings of the three sites imply different impedances, so a fit to one would be
+a fit to noise.
+
+The run is 15.5 s because the published UPS settings take that long. Shortening them would
+have been faster and would have hidden the point: the grid waits 13.5 s for its full load.
+
+## 2026-12-13: pfc `Tuv`, a delay before the undervoltage shutdown, with an AC current limit
+
+Without a delay, the switching transient of a distant fault that barely moved the voltage
+stopped every UPS on the site. The report's UPS waits 20 ms. The delay brings an AC current
+limit with it, because a rectifier that holds its DC power through a deep sag would draw
+several times its rating. Both are off by default, so older cases are bit-identical
+(checked on twelve). `datacenter_distributed` and `datacenter_mixed` keep the immediate
+shutdown they were validated with.
+
+## 2026-12-13: known gap, a gfm inverter ignores a collapsed DC link
+
+Found while testing an empty UPS battery: the DC link fell to 1 V and the inverter still
+delivered full power, because its DC port only draws current and never limits the EMF. The
+wiki now says so. Not fixed here: it changes a control model used by other examples, so it
+needs its own design and tests.

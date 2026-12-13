@@ -148,7 +148,9 @@ inverter ([single_phase_gfm_lateral](example-single_phase_gfm_lateral.md)).
 **Limitations.** The current limiter is an outer loop of about 10 ms, so the
 first one or two cycles of a fault pass unlimited, and it is **off by default**
 (`Iacmax = 0`): opt in for fault studies. Grid-following mode has no explicit
-PLL and assumes a mostly inductive tie. The AC limiter is 3-phase only. At
+PLL and assumes a mostly inductive tie. The AC limiter is 3-phase only. The DC port is
+a one-way link: the inverter draws its power from the DC bus, but a bus that collapses
+does not lower its AC voltage, so watch the DC voltage yourself. At
 transmission scale prefer `gfl`, which avoids the `Lf`-C resonance.
 
 <!-- BEGIN generated:gfm -->

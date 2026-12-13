@@ -275,7 +275,10 @@ const DEFS = {
       Trec: { v: 0, l: 'reconnect delay (ms)' }, Tramp: { v: 0, l: 'walk-in ramp (ms)' },
       // 3-phase AC side only: low-pass on the V² the draw is divided by (SPEC §2).
       // 0 = none, the behavior of files saved before it existed.
-      Tff: { v: 0, l: 'V² filter (ms, 3-ph)' }
+      Tff: { v: 0, l: 'V² filter (ms, 3-ph)' },
+      // Delay before the undervoltage shutdown; > 0 also turns on an AC current
+      // limit, which a rectifier that runs through a sag needs (SPEC §2).
+      Tuv: { v: 0, l: 'shutdown delay (ms)' }
     },
     terms: [[0, 26], [84, 26]] // term 0 = AC in (3-ph or 1-ph lateral) / unused in 1-ph mode; term 1 = DC+ out
   },
@@ -3697,7 +3700,7 @@ function makePFCs(topo, dt, nph) {
     const uvOff = +P.Vuv > 0 ? +P.Vuv : 0.5, uvOn = Math.max(uvOff, +P.Vrec > 0 ? +P.Vrec : 0.5);
     const Trec = +P.Trec > 0 ? P.Trec / 1000 : 0, Tramp = +P.Tramp > 0 ? P.Tramp / 1000 : 0;
     const vNom = Math.SQRT2 * vPh(P.Vac, nphB);
-    const Tff = +P.Tff > 0 ? P.Tff / 1000 : 0;
+    const Tff = +P.Tff > 0 ? P.Tff / 1000 : 0, Tuv = +P.Tuv > 0 ? P.Tuv / 1000 : 0;
     arr.push({
       b, kind: 'pfc', cur: 0, integ: 0, icmd: 0, kdraw: 0, vac: new Array(Math.max(1, nAC)).fill(0),
       // 1-ph only: own frame clock + one-cycle phasor extraction (see update)
@@ -3713,6 +3716,7 @@ function makePFCs(topo, dt, nph) {
       // the delay and ramp apply, so the cold start of a run is immediate),
       // time the voltage has been healthy while stopped, ramp position 0..1
       run: false, armed: false, tOK: 0, lim: 1,
+      tLow: 0, tHi: 0, // shutdown delay: time since the sag began, time above Vuv since
       v2f: 0, // filtered V² (3-ph, Tff > 0)
       Vre: 0, Vim: 0,
       inject(I, be) {
@@ -3789,8 +3793,18 @@ function makePFCs(topo, dt, nph) {
           this.back = this.on <= NW + this.back ? 2 * this.back : NW;
           this.hold = this.back;
         }
-        const gridOK = !(P.tgrid >= 0 && t * 1000 >= P.tgrid) && !this.hold &&
-          (!ac || Math.sqrt(v2) >= (this.run || !this.armed ? uvOff : uvOn) * vNom); // UV shutdown
+        const vpu = Math.sqrt(v2) / vNom;
+        let vOK = !ac || Math.sqrt(v2) >= (this.run || !this.armed ? uvOff : uvOn) * vNom; // UV shutdown
+        // Shutdown delay. An unbalanced sag makes the 3-phase amplitude dip
+        // below Vuv twice per cycle, so the timer is cleared only by half a
+        // cycle without a dip, not by the first healthy sample.
+        if (Tuv && this.run && this.armed) {
+          this.tHi = vOK ? this.tHi + h : 0;
+          if (!vOK || this.tLow > 0) this.tLow += h;
+          if (this.tHi > 0.5 / fAC) this.tLow = 0;
+          vOK = this.tLow < Tuv - 1e-9;
+        } else this.tLow = this.tHi = 0;
+        const gridOK = !(P.tgrid >= 0 && t * 1000 >= P.tgrid) && !this.hold && vOK;
         if (this.run || !gridOK) this.tOK = 0; else this.tOK += h;
         // the 1e-9 keeps a delay of N whole steps from taking N+1 by round-off
         const go = gridOK && (this.run || !this.armed || this.tOK >= Trec - 1e-9);
@@ -3812,7 +3826,9 @@ function makePFCs(topo, dt, nph) {
         // sits below Vref, and the PI here stays against the limit (anti-windup)
         // until the limit passes the load.
         if (this.lim < 1) this.lim = Math.min(1, this.lim + h / Tramp);
-        const Imax = this.lim * P.Imax;
+        // With a shutdown delay the block runs at low voltage, so the limit is on
+        // the AC current: the DC limit falls with the voltage below nominal.
+        const Imax = this.lim * P.Imax * (Tuv && ac ? Math.min(1, vpu) : 1);
         const err = P.Vref - vdc;
         this.integ += P.ki * h * err;
         const raw = P.kp * err + this.integ;
@@ -3838,6 +3854,12 @@ function makePFCs(topo, dt, nph) {
           // a weak bus. Filtered, it is a plain conductance above 1/Tff.
           this.v2f = Tff > h ? this.v2f + (v2 - this.v2f) * h / Tff : v2;
           this.kdraw = ac && this.v2f > 1 ? (2 * vdc * this.icmd) / (nAC * this.v2f) : 0;
+          // The filter lags a voltage step, so the same AC limit is applied to
+          // the injected current itself.
+          if (Tuv && ac) {
+            const km = 2 * P.Vref * P.Imax / (nAC * vNom * Math.max(Math.sqrt(v2), 1e-3 * vNom));
+            this.kdraw = Math.max(-km, Math.min(km, this.kdraw));
+          }
         }
         this.cur = this.icmd;
       }

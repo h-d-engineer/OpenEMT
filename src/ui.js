@@ -2995,7 +2995,7 @@ function pfcSciencePanel(b) {
   h += pfcSvg();
   h += '<div class="scisub">AC grid (abstracted, unity pf) feeds the bridge; the PI holds the DC bus at V<sub>ref</sub>; the DC cap is the energy store.</div>';
   h += '<details class="sci sci2" open><summary>Scope &amp; limits</summary><div class="scibody">';
-  h += '<p>1-ph mode: the AC terminal is abstracted (wire it to ground). 3-ph hybrid mode: terminal 0 is the 3-φ AC input, terminal 1 the DC+ output, DC return via ground. Lossless AVM (no switching detail, no switching harmonics). PI integrated forward-Euler with a one-step measurement lag (negligible at 50 µs). With a V² filter T<sub>ff</sub> &gt; 0 the V̂² in the 3-ph draw is low-passed, which keeps a weak AC bus from ringing.</p>';
+  h += '<p>1-ph mode: the AC terminal is abstracted (wire it to ground). 3-ph hybrid mode: terminal 0 is the 3-φ AC input, terminal 1 the DC+ output, DC return via ground. Lossless AVM (no switching detail, no switching harmonics). PI integrated forward-Euler with a one-step measurement lag (negligible at 50 µs). With a V² filter T<sub>ff</sub> &gt; 0 the V̂² in the 3-ph draw is low-passed, which keeps a weak AC bus from ringing. With a shutdown delay T<sub>uv</sub> &gt; 0 ('  + (+p.Tuv > 0 ? 'now ' + sciNum(+p.Tuv) + ' ms' : 'now off') + ') the undervoltage must last that long before the block stops, and its AC current is limited to the rating meanwhile.</p>';
   h += '</div></details></div></details>';
   return h;
 }

@@ -2658,14 +2658,41 @@ would only lengthen every cold-started case.
 
 *Scope.* The 3-phase path tests the instantaneous amplitude. Under an unbalanced
 sag that amplitude carries a ripple at twice the line frequency, so a delay
-shorter than half a cycle can be met between two dips; use a longer one. There is
-no delay before the shutdown.
+shorter than half a cycle can be met between two dips; use a longer one.
 
 **Validated** (smoke_test.js): 3-phase and on each lateral phase, through a partial
 recovery between the thresholds, a healthy spell shorter than the delay, a dip that
 cuts the ramp short, and a sag above `Vuv` that a running block must ride through.
 The ramp current matches `Imax·t/Tramp` to the sample, and a block without these
 parameters gives the same trace as one with the defaults written out.
+
+#### PFC shutdown delay and AC current limit (December 2026)
+`Tuv > 0` makes a running block wait before the undervoltage shutdown:
+```
+t_low += h  from the first sample with V̂ < Vuv,  stop when t_low ≥ Tuv
+t_low = 0   once V̂ ≥ Vuv for half a cycle without a break
+```
+The half cycle is there for unbalanced sags, where the 3-phase amplitude dips below `Vuv`
+twice per cycle; clearing on the first healthy sample would never let the timer finish.
+The delay applies once the block has run for a cycle, so a cold start is unchanged, and
+not to `tgrid` or the loss-of-supply test.
+
+A block that runs through a sag must limit its AC current, or holding the DC power would
+draw several times the rating. With `Tuv > 0`:
+```
+i_cmd ≤ λ·Imax·min(1, V̂/V_nom)                     V_nom = √2·V_ac
+g·V̂  ≤ 2·Vref·Imax/(n·V_nom)                       n = 3, or 1 on a lateral
+```
+The first keeps DC and AC power equal in a steady sag. The second bounds the injected
+3-phase current itself while the `Tff` filter lags a voltage step; for those few
+milliseconds the two powers differ. The limit is on the amplitude: one phase can exceed it
+when the voltage has a zero-sequence part.
+
+The default is 0: an immediate shutdown and no AC limit, as before.
+
+**Validated** (smoke_test.js): 3-phase and lateral, a 20 ms sag ridden through and a long
+one stopped after 40 ms, the same for a phase-to-phase fault, and the AC current within its
+rating throughout.
 
 #### PFC voltage filter, 3-phase side (December 2026)
 The 3-phase draw is a conductance `g = 2P/(3·V̂²)` with `V̂²` taken from the same step.

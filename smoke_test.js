@@ -4564,10 +4564,41 @@ console.log('gfm status:', els_stubs.stat.textContent);
   });
   for (const q of rows) console.log('pfc reconnection, ' + (q.ph ? 'lateral ' + 'ABC'[q.ph - 1] : '3-phase') + ': ' + q.txt + ' ' + (q.ok ? 'PASS' : 'FAIL'));
   // a file saved before these params existed must run as it does after a re-save
-  const D = Object.fromEntries([...Object.keys(set), 'Tff'].map(k => [k, global.__DEFS.pfc.params[k].v])), a = trace(0, {}), b = trace(0, D);
+  const D = Object.fromEntries([...Object.keys(set), 'Tff', 'Tuv'].map(k => [k, global.__DEFS.pfc.params[k].v])), a = trace(0, {}), b = trace(0, D);
   const same = !a.err && !b.err && a.i.every((x, k) => x === b.i[k]) && a.i.some(x => x > 1);
   console.log('pfc reconnection: absent params equal their defaults', same ? 'PASS' : 'FAIL');
   record('pfc', 'reconnection: separate threshold, delay, walk-in ramp, restarted by a second dip; battery fills the gap (3-ph and lateral)', rows.every(q => q.ok) && same);
+ }
+
+ // --- pfc shutdown delay (SPEC §2): Tuv = 40 ms. A sag to 0.3 pu of about 20 ms
+ // (300 ms) must not stop the block, a long one (500 ms) must, 40 ms after it
+ // begins. An A-B fault makes the 3-phase amplitude touch zero only twice per
+ // cycle, so a timer cleared by one healthy sample would never finish. While
+ // the block runs through the sag its AC current stays at or below the rating.
+ {
+  const Imax = 40, Vpk = 277 * Math.SQRT2;
+  const run = (ph, fph) => {
+   const F = (id, Rf, ton, toff) => ({ id, type: 'fault', x: 0, y: 0, params: { Rf, ton, toff, ph: fph } });
+   const B = [{ id: 1, type: 'src', x: 0, y: 0, params: { Vrms: 277, f: 60, Rs: 1 } }, G(2), F(3, 0.43, 300, 312), F(4, fph ? 0.01 : 0.43, 500, 650),
+     { id: 5, type: 'rlc', x: 0, y: 0, params: { R: 0.01, L: -1, C: -1 } },
+     { id: 7, type: 'pfc', x: 0, y: 0, params: { Vref: 384, Imax, kp: 2, ki: 200, Vac: 277, tgrid: -1, rev: 0, f: 60, Vuv: 0.5, Trec: 20, Tuv: 40, Tff: 5 } },
+     { id: 8, type: 'cap', x: 0, y: 0, params: { C: 4000 } }, G(9), { id: 10, type: 'rlc', x: 0, y: 0, params: { R: 12, L: -1, C: -1 } }, G(11),
+     { id: 12, type: 'batt', x: 0, y: 0, params: { Vref: 365, Imax: 40, kp: 2, ki: 200, Ah: 100, soc0: 100, Ichg: 0 } }, G(14)];
+   const W = [{ a: [1, 0], b: [2, 0] }, { a: [1, 1], b: [3, 0] }, { a: [1, 1], b: [4, 0] }];
+   let n = [1, 1];
+   if (ph) { B.push({ id: 15, type: 'tap', x: 0, y: 0, params: { ph, Rc: 1e-4 } }); W.push({ a: n, b: [15, 0] }); n = [15, 1]; }
+   W.push({ a: n, b: [5, 0] }, { a: [5, 1], b: [7, 0] }, { a: [7, 1], b: [8, 0] }, { a: [8, 1], b: [9, 0] }, { a: [7, 1], b: [10, 0] }, { a: [10, 1], b: [11, 0] }, { a: [12, 1], b: [7, 1] }, { a: [12, 0], b: [14, 0] });
+   const r = load({ B, W }, 3, 800); if (r.err) return { ok: false, txt: r.err };
+   const I = id => r.ic[r.curMeta.findIndex(m => m.id === id)], i = I(7)[0], ac = I(5), at = ms => r.t.findIndex(t => t >= ms), N = r.t.length - 1;
+   const ride = i.slice(at(250), at(495)).every(x => x > 1); let k = at(495); while (k < N && i[k] > 0) k++;
+   const lim = 2 * 384 * Imax / ((ph ? 1 : 3) * Vpk); let pk = 0;
+   for (let q = at(250); q <= N; q++) pk = Math.max(pk, ph ? Math.max(...ac.map(a => Math.abs(a[q] || 0))) : Math.sqrt(2 / 3 * (ac[0][q] ** 2 + ac[1][q] ** 2 + ac[2][q] ** 2)));
+   const ts = r.t[k] - 500, held = i.slice(at(545 + (ph ? 17 : 5)), at(645)).every(x => x === 0);
+   return { ok: ride && ts > 38 && ts < (ph ? 58 : 46) && held && Math.abs(i[N] - 32) < 0.3 && pk < 1.03 * lim, txt: (ride ? 'rides' : 'STOPS ON') + ' 20 ms, stops after ' + ts.toFixed(1) + ' ms, peak AC ' + (pk / lim).toFixed(2) + ' of rating' };
+  };
+  const rows = [[0, 0, '3-phase'], [0, 4, '3-phase, A-B fault'], [1, 0, 'lateral A'], [3, 0, 'lateral C']].map(([p, f, n]) => ({ n, ...run(p, f) }));
+  for (const q of rows) console.log('pfc shutdown delay,', q.n + ':', q.txt, q.ok ? 'PASS' : 'FAIL');
+  record('pfc', 'shutdown delay: short sag ridden through, long and phase-to-phase sags stop it on time, AC current within rating', rows.every(q => q.ok));
  }
 
  // --- pfc voltage filter (SPEC §2). A 3-phase block at full load behind 15% of
@@ -5096,6 +5127,39 @@ console.log('gfm status:', els_stubs.stat.textContent);
   console.log('datacenter_distributed: pcc/480/ITE pre, fault, pcc/480/ITE post =',got.map(x=>x.toFixed(4)).join(' '),'pu; independent',ref.map(x=>x.toFixed(4)).join(' '),'(0.5%)',okV?'PASS':'FAIL',
    '; contactors',trips.join(','),okT?'PASS':'FAIL','; DC links never below',low.toFixed(0),'V, back to 384',okD?'PASS':'FAIL','; battery carries the fault, grid takes it back',okH?'PASS':'FAIL','; rectifiers start at',st.map(k=>r.t[k].toFixed(0)).join('/'),'ms and follow the ramp',okR?'PASS':'FAIL');
   record('fixture:datacenter_distributed','1 GW site rides through on rack batteries; voltages vs independent phasors; load returns to the grid after the set delay and ramp',okV&&okT&&okD&&okH&&okR);
+ }
+}
+
+// ---- datacenter_central: the 1 GW site behind 1 MVA double-conversion UPS, after
+// PNNL's DML_DC2_Central_UPS. References: a separate phasor program (no OpenEMT
+// code in it) and the meter readings printed on the report's schematic, which
+// show the site after a fault, cooling off and the UPS back on the grid. The
+// source voltage (1.03 pu) was computed from those readings; the rest was not.
+{
+ const ex=JSON.parse(fs.readFileSync('examples/datacenter_central.json','utf8')), bus=n=>ex.blocks.find(b=>b.type==='bus'&&b.params.name===n).id, one=t=>ex.blocks.find(b=>b.type===t);
+ S.blocks.length=0; S.wires.length=0; S.vconv=ex.vconv||'ph'; S.blocks.push(...ex.blocks); S.wires.push(...ex.wires);
+ const r=simulate(3,ex.sim.duration,null,ex.sim.dtUs,250);
+ if(r.err){ console.log('datacenter_central error:',r.err,'FAIL'); record('fixture:datacenter_central','central UPS site',false); }
+ else {
+  const V=id=>r.vp[r.probeMeta.findIndex(m=>m.id===id)], I=id=>r.ic[r.curMeta.findIndex(m=>m.id===id)], idx=ms=>r.t.findIndex(t=>t>=ms), end=ex.sim.duration-1;
+  const rms=(n,base,ms)=>{const v=V(bus(n)),e=idx(ms);let q=0;for(let k=e-200;k<e;k++)for(let p=0;p<3;p++)q+=v[p][k]**2;return Math.sqrt(q/600)/(base/Math.sqrt(3));};
+  const N=[['PCC 230 kV',230e3],['480 V',480],['UPS input 480 V',480]], ref=[[590,1.0565,1.0413,1.0379],[682,0.2175,0.2180,0.2181],[5000,1.2205,1.2233,1.2236],[end,1.1499,1.1462,1.1431]];
+  let worst=0; ref.forEach(([ms,...x])=>N.forEach(([n,b],k)=>{ if(ms===682){const v=V(bus(n)),e=idx(683);let q=0;for(let j=e-67;j<e;j++)for(let p=0;p<3;p++)q+=v[p][j]**2;worst=Math.max(worst,Math.abs(Math.sqrt(q/201)/(b/Math.sqrt(3))/x[k]-1));} else worst=Math.max(worst,Math.abs(rms(n,b,ms)/x[k]-1)); }));
+  const okV=worst<0.008;
+  // the meters: PCC voltage, 480 V, site MW and Mvar (both lines into the PCC bus), server kW per UPS
+  const pcc=bus('PCC 230 kV'), into=ex.wires.filter(w=>w.b[0]===pcc&&w.a[1]===1).map(w=>I(w.a[0])), vp=V(pcc), e=idx(end); let P=0,Q=0;
+  for(let k=e-200;k<e;k++)for(let p=0;p<3;p++){const i=into.reduce((a,c)=>a+c[p][k],0);P+=vp[p][k]*i/200e6;Q+=(vp[(p+1)%3][k]-vp[(p+2)%3][k])*i/Math.sqrt(3)/200e6;}
+  const m=[[rms(...N[0],end),1.127,.02],[rms(...N[1],end),1.114,.03],[P,746.7,.04],[Q,-496.1,.13]], okM=into.length===2&&m.every(([g,x,t])=>Math.abs(g/x-1)<t);
+  // the published UPS settings: 5 s wait, then Imax/12.5 s, the battery filling the gap
+  const pf=one('pfc'), ir=I(pf.id)[0], ib=I(one('batt').id)[0]; let k=idx(1000); while(k<r.t.length&&ir[k]===0)k++;
+  const t0=r.t[k], off=ir.slice(idx(640),idx(5600)).every(x=>x===0), slope=(ir[idx(t0+6000)]-ir[idx(t0+2000)])/4*12.5/pf.params.Imax, sum=[2000,6000].map(d=>ir[idx(t0+d)]+ib[idx(t0+d)]);
+  const okR=off&&t0>5680&&t0<5780&&Math.abs(slope-1)<0.005&&Math.abs(sum[0]-sum[1])<1&&Math.abs(ib[ib.length-1])<0.5&&ir[ir.length-1]>560;
+  // the servers: output voltage in every cycle after the start, and the link
+  const vo=V(bus('UPS output 480 V')), vd=V(bus('UPS DC link'))[0]; let lo=9,hi=0,dl=1e9;
+  for(let a=idx(500);a+200<r.t.length;a+=200){let q=0;for(let j=a;j<a+200;j++)for(let p=0;p<3;p++)q+=vo[p][j]**2;const u=Math.sqrt(q/600)/277.128;lo=Math.min(lo,u);hi=Math.max(hi,u);} for(let j=idx(500);j<vd.length;j++)dl=Math.min(dl,vd[j]);
+  const okS=lo>0.99&&hi<1.005&&dl>1050, trips=r.curMeta.filter(x=>x.kind==='gtrip').map(x=>x.cause), okT=trips.length===3&&trips.every(c=>c==='27');
+  console.log('datacenter_central: 3 buses at 4 instants vs independent phasors, worst',(100*worst).toFixed(2)+'%',okV?'PASS':'FAIL','; end state vs PNNL meters:',m.map(([g,x])=>g.toFixed(x<2?3:0)+'/'+x).join(', '),okM?'PASS':'FAIL','; rectifier back at',t0.toFixed(0),'ms, ramp slope',slope.toFixed(4),'of setting',okR?'PASS':'FAIL','; servers see',lo.toFixed(3)+' to '+hi.toFixed(3),'pu, link above',dl.toFixed(0),'V',okS?'PASS':'FAIL','; cooling trips',trips.join(),okT?'PASS':'FAIL');
+  record('fixture:datacenter_central','1 GW site on central UPS: voltages vs independent phasors, end state vs PNNL printed meters, published UPS return, servers undisturbed',okV&&okM&&okR&&okS&&okT);
  }
 }
 
