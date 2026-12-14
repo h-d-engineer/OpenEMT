@@ -14,6 +14,10 @@ studies/
 # Per-machine Claude Code permissions (launch.json is shared, this is not).
 .claude/settings.local.json
 
+# Auto-generated copy of CLAUDE.md that reappears after deletion. CLAUDE.md is
+# the only maintained session guidance.
+/AGENTS.md
+
 # Node: API layer (api/) deps. package.json + package-lock.json ARE tracked
 # (lockfile pins reproducible installs); node_modules is not.
 node_modules/
