@@ -3486,7 +3486,17 @@ function makeGtrips(topo, dt, nph) {
     const hysVFrac = (Number.isFinite(+p.hysV) ? +p.hysV : 2) / 100;
     const hysFVal = Number.isFinite(+p.hysF) ? +p.hysF : 0.05;
     // Lock detector threshold (rad) and its window (one cycle), SPEC section 2.
+    // DLOCK bounds how far the loop error may wander from its own one-cycle
+    // mean, not the error itself: a type-2 PLL tracking a frequency RAMP of R
+    // Hz/s settles to a CONSTANT error 2*pi*R/Ki, which is a valid
+    // measurement, and an absolute |delta| test read it as loss of lock (at
+    // the default Ki = 900 that is 0.02 rad at 2.9 Hz/s, so an 81U element
+    // could never time out during a fast collapse). DRAMP bounds the mean
+    // instead, at the steady error of a RAMP_MAX ramp, so a loop that is
+    // genuinely off track still reads as unlocked. DECISIONS.md 2026-12-21.
     const DLOCK = 0.02;
+    const RAMP_MAX = 10; // Hz/s
+    const DRAMP = 2 * Math.PI * RAMP_MAX / KiPLL;
     // Lateral awareness (same rule as vsw)
     const pl = topo.phList(b), nEff = pl.length;
     const nphB = (nph === 3 && topo.blockPh(b) >= 0) ? 1 : nph;
@@ -3506,8 +3516,8 @@ function makeGtrips(topo, dt, nph) {
       sumR: 0, sumI: 0,
       // PLL state
       th: 0, wpll: w0, integPLL: 0,
-      // Lock detector
-      lockCnt: 0,
+      // Lock detector, plus a one-cycle boxcar of the loop error delta
+      lockCnt: 0, bufD: new Float64Array(NW), sumD: 0,
       // Four definite-time elements, each with its OWN pickup latch and dwell
       // timer so one element's dropout can never reset another's accumulation
       // (SPEC section 2). `pick` 0 disables the element (the Iinst precedent);
@@ -3603,6 +3613,9 @@ function makeGtrips(topo, dt, nph) {
             const VblkEff = vPh(+p.Vblk, nphB);
             if ((+p.Vblk > 0) && Vrms < VblkEff) {
               this.lockCnt = 0;
+              // No delta on a collapsed bus: empty the error window too, so
+              // re-lock is judged on fresh samples only.
+              this.bufD.fill(0); this.sumD = 0;
             } else {
               const Vrf = this.sumR / this.bcnt, Vif = this.sumI / this.bcnt;
               const delta = Math.atan2(Vif, Vrf);
@@ -3619,8 +3632,13 @@ function makeGtrips(topo, dt, nph) {
               if (dwVco > DWMAX) dwVco = DWMAX;
               if (dwVco < -DWMAX) dwVco = -DWMAX;
               this.wpll = w0 + dwVco;
-              // Lock detector: |delta| below threshold for one continuous cycle
-              if (Math.abs(delta) < DLOCK) this.lockCnt++; else this.lockCnt = 0;
+              // Lock detector: delta within DLOCK of its one-cycle mean, and
+              // that mean within the ramp bound, for one continuous cycle. The
+              // error window rides the correlator boxcars' ring index.
+              this.sumD += delta - this.bufD[this.bidx]; this.bufD[this.bidx] = delta;
+              const dMean = this.sumD / NW;
+              if (Math.abs(delta - dMean) < DLOCK && Math.abs(dMean) < DRAMP) this.lockCnt++;
+              else this.lockCnt = 0;
             }
           }
           this.th += this.wpll * h;

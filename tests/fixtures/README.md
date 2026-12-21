@@ -17,6 +17,7 @@ they double as minimal working demos of the block features listed below.
 | [`dcbus.json`](dcbus.json) | 1-ph | DC rack backup: PFC holds a 380 V bus feeding a 10 kW CPL; grid lost at 60 ms, battery DC/DC catches the bus at 360 V. |
 | [`dcdc_charger.json`](dcdc_charger.json) | 3-ph | Dedicated DC/DC converter in CC mode: battery discharges at its native 48 V onto a 380 V bus at a fixed set-point current. |
 | [`gfm_bess.json`](gfm_bess.json) | **3-ph only** | GFM inverter DC port + grid-following mode: battery on the DC port, inverter dispatches 5 kW / 1 kvar into a stiff grid. |
+| [`gtrip_rocof.json`](gtrip_rocof.json) | **3-ph only** | Governor-less synchronous-machine island hit by a 60 kW load step at 1 s: bus frequency falls at about 3.7 Hz/s through a gtrip 81U (59 Hz, 200 ms), which must trip at its definite time. Regression for the PLL lock test under a frequency ramp. |
 | [`grid_export.json`](grid_export.json) | 3-ph | Battery-to-grid export: battery holds a named DC bus above a reversed PFC's setpoint; PFC exports to the AC grid at unity pf. |
 | [`hybrid.json`](hybrid.json) | 3-ph | Hybrid AC/DC in one run: grid, breaker (per-pole current-zero clearing), PFC bridge, DC bus, battery catch. Predates the Bus block (documented flow-arrow limitation). |
 | [`pq_piline.json`](pq_piline.json) | 1-ph or 3-ph | PI-equivalent (RLC) line into a PQ (constant-power) load: realistic bus sag while the load holds setpoint power. |

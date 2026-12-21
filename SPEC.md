@@ -1613,6 +1613,31 @@ aux trace is live during pull-in) but both 81 dwell timers are HELD AT ZERO.
 This removes the cold-start question entirely instead of leaving it to the
 user's choice of Tdf.
 
+Amended December 2026 (ramp tracking): the test above is on the RAW error, and
+that is wrong for a type-2 loop on a frequency ramp. With dω_meas/dt = Ki·δ, a
+grid ramping at R Hz/s holds the loop at a CONSTANT error
+```
+δ_ramp = 2π·R/Ki        (0.02 rad at R = 2.9 Hz/s for Ki = 900)
+```
+which is a valid, settled measurement, not a loss of lock. Above that RoCoF the
+raw test flickered, every flicker cleared the 81 latch and dwell timer, and an
+81U element could not time out at all during a fast collapse, however far below
+pickup the bus went. The rule is now
+```
+δ̄ = one-cycle boxcar mean of δ (same ring as the correlator boxcars)
+locked = |δ − δ̄| < δ_lock AND |δ̄| < δ_ramp,max   for one continuous cycle
+δ_ramp,max = 2π·R_max/Ki ,  R_max = 10 Hz/s
+```
+δ_lock still bounds how much the error moves within a cycle, which is what a
+fault, a pole clearing or a phase jump does; δ_ramp,max bounds the steady
+offset at the tracking error of a 10 Hz/s ramp, so a loop that is genuinely off
+track still reads as unlocked. Under Vblk the δ window is emptied along with
+the lock count, so re-lock is judged on fresh samples only. During a ramp the
+integrator reading lags the grid by Kp·R/Ki (0.13 Hz at 4 Hz/s and the default
+gains), the loop's own dynamics and already covered by the 0.3 s response
+limitation below. Nothing here estimates df/dt or acts on it: the relay still
+has no 81R element.
+
 **Undervoltage supervision of the 81 elements (the classical 27-block-81).**
 `Vblk` (V rms, 0 = off, typically 0.8 pu): while Vrms < Vblk the PLL integrator
 freezes (θ coasts on the last ω_vco, `gfl`'s freeze) and `locked` is forced
@@ -1773,6 +1798,11 @@ says so.
 8. Cause reporting: a droop-driven 81U trip reports `cause === '81U'`, a
    bolted-fault undervoltage trip reports `cause === '27'`, and a relay with
    every threshold at 0 (never trips) reports `cause === null`.
+9. Ramp (`tests/fixtures/gtrip_rocof.json`): a governor-less island takes a
+   60 kW load step and falls at about 3.7 Hz/s through Fuv = 59 Hz with
+   Tdf = 200 ms. The trip must land between the relay's own crossing + Tdf and
+   that + 40 ms, with `cause === '81U'`. Under the old raw-error lock test the
+   same case never trips.
 
 **Known limitations** (§7):
 - 81 elements are 3-phase AC only, validated up front. On a lateral, in 1-ph

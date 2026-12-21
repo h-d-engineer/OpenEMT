@@ -4552,3 +4552,18 @@ Found while testing an empty UPS battery: the DC link fell to 1 V and the invert
 delivered full power, because its DC port only draws current and never limits the EMF. The
 wiki now says so. Not fixed here: it changes a control model used by other examples, so it
 needs its own design and tests.
+
+## 2026-12-21: gtrip lock is judged on the error's movement, not its size
+
+The 81 lock test required |δ| < 0.02 rad for a cycle. A type-2 PLL on a frequency ramp of
+R Hz/s settles to a constant error 2π·R/Ki, which passes 0.02 rad at 2.9 Hz/s with the
+default Ki, so on a fast collapse lock flickered, each flicker cleared the 81U latch and
+timer, and the relay never tripped however far frequency fell (found on a study case;
+reproduced in `tests/fixtures/gtrip_rocof.json`). Lock now needs δ within 0.02 rad of its
+own one-cycle mean, and that mean below the steady error of a 10 Hz/s ramp. Fixing the
+measurement was chosen over a dwell timer that pauses on unlock, because the steady ramp
+error is a valid reading and the timer should not have to ride over a detector that is
+wrong; higher PLL gains were rejected because they shift every relay's dynamics. Existing
+trips move only where lock used to return late after a start-up ring (two smoke timings,
+both earlier). Any study run before this date that has 81 elements on a fast frequency
+collapse must be rerun to pick it up.

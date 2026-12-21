@@ -5033,6 +5033,36 @@ console.log('gfm status:', els_stubs.stat.textContent);
   c81U==='81U'&&c27==='27'&&cNone===null);
 }
 
+// ---- gtrip 81U under a steep frequency ramp (tests/fixtures/gtrip_rocof.json).
+// Governor-less island: a 60 kW load lands at 1 s on a 100 kVA, H = 4 s machine,
+// so the bus falls at about 4 Hz/s straight through the 59 Hz pickup. A type-2
+// PLL tracks that ramp with a CONSTANT error 2*pi*RoCoF/Ki (0.028 rad here),
+// which the old absolute |delta| < 0.02 rad lock test read as loss of lock: the
+// 81U latch and dwell timer were cleared on every flicker and the relay NEVER
+// tripped, with the bus several Hz below pickup (DECISIONS.md 2026-12-21). The
+// trip must land Tdf after the relay's own reading crosses pickup, plus at most
+// one plot step, one cycle of PLL lag and one current zero.
+{
+ const ex=JSON.parse(fs.readFileSync('tests/fixtures/gtrip_rocof.json','utf8'));
+ S.blocks.length=0; S.wires.length=0; S.vconv=ex.vconv||'ph';
+ S.blocks.push(...ex.blocks); S.wires.push(...ex.wires);
+ const r=simulate(3,ex.sim.duration,null,ex.sim.dtUs,ex.sim.plotUs);
+ if(r.err){console.log('gtrip ramp: solver error:',r.err,'FAIL');process.exit(1);}
+ const gi=r.curMeta.findIndex(m=>m.kind==='gtrip'&&m.id===6), f=r.aux[gi];
+ const rot=r.aux[r.curMeta.findIndex(m=>m.kind==='syncgen'&&m.id===1)];
+ const at=ms=>{const k=r.t.findIndex(tv=>tv>=ms);return rot[k];};
+ const rocof=(at(1100)-at(1300))/0.2;                 // Hz/s, before any trip
+ let tx=-1; for(let k=0;k<r.t.length;k++) if(r.t[k]>1000&&f[k]<=59){tx=r.t[k];break;}
+ const bi=r.curMeta.findIndex(m=>m.kind==='brk'&&m.id===2), ic=r.ic[bi][0];
+ let pk=0; ic.forEach(v=>{if(Math.abs(v)>pk)pk=Math.abs(v);});
+ let last=-1; for(let k=0;k<ic.length;k++) if(Math.abs(ic[k])>0.02*pk) last=k;
+ const tc=(last<0||last>=ic.length-1)?-1:r.t[last+1], cause=r.curMeta[gi].cause;
+ console.log('gtrip ramp (81U at',rocof.toFixed(2),'Hz/s): relay f <= 59 Hz at',tx.toFixed(0),
+  'ms, cleared at',tc.toFixed(0),'ms (expect',(tx+200).toFixed(0),'to',(tx+240).toFixed(0)+'), cause',cause);
+ record('gtrip','81U trips at its definite time under a 3 to 5 Hz/s ramp (lock tolerates ramp error)',
+  rocof>=3&&rocof<=5&&tx>0&&tc>=tx+200&&tc<=tx+240&&cause==='81U');
+}
+
 // ---- cryptomining data center (examples/datacenter_simple.json, after PNNL's
 // DML_DC1_Simple): 1000 MVA site on 230 kV, SCR 6 falling to 3 when the faulted
 // line is cleared, 450 Mvar bank. References are independent of this solver:
