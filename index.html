@@ -416,10 +416,10 @@ body.pseudofs-host{overflow:hidden}
 .emt .valcta:hover{background:var(--accf);color:var(--acct);border-color:var(--accf)}
 .emt .valcta:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .emt .cct{display:block;width:100%;max-width:360px;height:auto;margin:6px 0 2px}
-/* ---- Skins (DECISIONS.md 2026-12-11). Everything above is the default skin
+/* ---- Skins (DECISIONS.md 2026-12-11). Everything above is the base skin
    and is never edited for another one. A skin is a token block plus a few
    shape overrides, all behind html[data-skin=<name>], which applySkin() in
-   ui.js sets (and removes for the default, so none of this can match). The
+   ui.js sets (and removes for the base skin, so none of this can match). The
    canvas and plot drawing choices live in ui.js's SKINS object.
    "Classic EMT": the familiar look of traditional desktop EMT programs. A
    light-only skin: a white schematic sheet is the point of it, so it
@@ -712,10 +712,9 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
   <span class="mode" title="Animated markers on each wire showing which way active (blue, upper) and reactive (yellow, lower) power are flowing.">
     <label><input type="checkbox" id="flowtoggle" checked onchange="render()"> Flow arrows</label>
   </span>
-  <!-- Behind the gear rather than in the toolbar: a skin is set once and left,
-       and a visible control would have changed the default layout. -->
+  <!-- Behind the gear rather than in the toolbar: a skin is set once and left. -->
   <div class="simadv-hd">Appearance</div>
-  <span class="mode" title="How the app looks. Presentation only: the circuit and any results are kept. A link can carry it too, e.g. ?skin=classic.">
+  <span class="mode" title="How the app looks. Presentation only: the circuit and any results are kept. A link can carry it too, e.g. ?skin=openemt.">
     <label>Skin</label>
     <select id="skinsel" style="height:26px" onchange="applySkin(this.value, true)"></select>
   </span>
@@ -8188,7 +8187,7 @@ const VALIDATION_XCHECK = {"rlc":{"case":"rl_series_divider","tool":"PSCAD 5.1 F
 // Copyright (C) 2026 Hiva Nasiri. Commercial licensing: see LICENSING.md
 // dock.js: the docked workbench layout (DECISIONS.md 2026-12-11).
 //
-// The default page is a document: toolbar, canvas, then plots, scrolling. A
+// The base page is a document: toolbar, canvas, then plots, scrolling. A
 // skin whose SKINS entry says dock:true gets a workbench instead: tabbed
 // toolbar on top, case tree on the left, sheet in the middle, properties on the
 // right, graphs and messages docked, nothing scrolling but the panes.
@@ -8547,8 +8546,8 @@ const cnv = document.getElementById('cnv');
 // rendering code reads SKIN.* and never branches on a skin's name, so a new
 // skin is a new entry here plus a token block, not a fork of render().
 //
-// Every key of the default entry is the exact value the code hardcoded before
-// skins existed, so the default look is unchanged pixel for pixel. null means
+// Every key of the openemt entry is the exact value the code hardcoded before
+// skins existed, so that look is unchanged pixel for pixel. null means
 // "use the CSS token" (ink: --bds, the colour wires and uncategorised symbols
 // have always used).
 //
@@ -8588,7 +8587,10 @@ const SKINS = {
       font: 'Tahoma,"Segoe UI",Arial,sans-serif', frame: '#808080', light: true }
   }
 };
-const SKIN_DEFAULT = 'openemt';
+// Two different things: SKIN_BASE is the look of the bare stylesheet (no
+// data-skin attribute), SKIN_DEFAULT is what a visitor with no saved choice gets.
+const SKIN_BASE = 'openemt';
+const SKIN_DEFAULT = 'classic';
 let SKIN = SKINS[SKIN_DEFAULT], skinName = SKIN_DEFAULT;
 const css = n => getComputedStyle(document.querySelector('.emt')).getPropertyValue(n).trim();
 
@@ -12835,7 +12837,7 @@ function syncVconvUI() {
   if (el) el.value = (S.vconv === 'll') ? 'll' : 'ph';
 }
 // ---- skin switching. Live, with no reload and no touch of S or the run
-// results: only presentation is redrawn. The default skin REMOVES the
+// results: only presentation is redrawn. The base skin REMOVES the
 // data-skin attribute rather than setting it, so no skin selector in the CSS
 // can match and the page is exactly the pre-skin stylesheet.
 // persist=false is the ?skin= deep link: it applies for this visit without
@@ -12845,7 +12847,7 @@ function applySkin(name, persist) {
   if (!Object.prototype.hasOwnProperty.call(SKINS, name)) name = SKIN_DEFAULT;
   skinName = name; SKIN = SKINS[name];
   const root = document.documentElement;
-  if (name === SKIN_DEFAULT) root.removeAttribute('data-skin'); else root.setAttribute('data-skin', name);
+  if (name === SKIN_BASE) root.removeAttribute('data-skin'); else root.setAttribute('data-skin', name);
   if (persist) { try { localStorage.setItem('emt_skin', name); } catch (e) { /* private mode: session only */ } }
   syncSkinUI();
   buildLibrary();       // thumbnails carry the skin's ink and stroke

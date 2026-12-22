@@ -8,10 +8,18 @@ no install and no server, and it makes no network requests, so it works offline
 and from `file://`. The solver runs in a Web Worker, so long runs stream their
 plots as they compute and the page stays responsive.
 
-![The whole app: toolbar, Library drawer, the showcase schematic and its voltage plot](img/ui-overview.png)
+![The app in its default Classic EMT skin, with the showcase schematic and its voltage plot](img/ui-classic-emt.png)
 
 *The app on arrival. With no `?example=` in the URL it opens the
 [showcase](example-showcase.md) case and runs it.*
+
+On a window at least 1000 px wide the app opens in [the docked layout](#the-docked-layout),
+which has the same controls arranged in tabs and panes. The sections below describe each
+control where it sits in the page layout, the one used on smaller windows and by the
+OpenEMT [skin](#skins). To follow along with the screenshots, open
+`https://openemt.pro/?skin=openemt`.
+
+![The page layout in the OpenEMT skin: toolbar, Library drawer, the showcase schematic and its voltage plot](img/ui-overview.png)
 
 Contents: [Toolbar](#toolbar) · [Placing and wiring blocks](#placing-and-wiring-blocks) ·
 [Parameter panel](#the-parameter-panel) · [Physics panel and verification note](#the-physics-panel-and-the-verification-note) ·
@@ -272,7 +280,7 @@ https://openemt.pro/?example=ieee9bus&pf=1&run=1
   page). An unknown name shows a notice and falls back to the showcase.
 - `pf=1`: solve the power flow on arrival and annotate the buses.
 - `run=1`: start the simulation on arrival.
-- `skin=classic`: open in that [skin](#skins) for this visit only. It works with
+- `skin=openemt` (or `classic`): open in that [skin](#skins) for this visit only. It works with
   or without `example`.
 
 Drop `pf` and `run` to land on the schematic without solving anything. The same
@@ -281,20 +289,19 @@ links work against a local copy of `index.html`.
 ## Skins
 
 A skin changes how the app looks and nothing else: the circuit, the results and
-the solver are untouched, and switching is immediate. Choose one from **⚙ >
-Appearance**.
+the solver are untouched, and switching is immediate. Choose one from the
+**View** tab, or from **⚙ > Appearance** when the window is not docked.
 
-- **OpenEMT** (the default): the standard look, which follows your system's light or dark mode.
-- **Classic EMT**: a white sheet with a fine grid, thin black line-art symbols,
+- **Classic EMT** (the default): a white sheet with a fine grid, thin black line-art symbols,
   junction dots and white plots, in the style of traditional desktop EMT
   programs. It is always light, and on a large enough window it also uses the
   [docked layout](#the-docked-layout).
-
-![The showcase circuit in the Classic EMT skin](img/ui-classic-emt.png)
+- **OpenEMT**: a scrolling page that follows your system's light or dark mode. Most
+  screenshots in this guide show it.
 
 The choice is remembered in your browser. A link can carry one for a single visit
-without changing the saved choice: `https://openemt.pro/?skin=classic`. An unknown
-name shows a warning and falls back to the default look.
+without changing the saved choice: `https://openemt.pro/?skin=openemt`. An unknown
+name shows a warning and falls back to your saved choice, or to the default.
 
 ### The docked layout
 

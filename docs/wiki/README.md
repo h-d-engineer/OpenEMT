@@ -13,7 +13,7 @@ interface, and what every shipped example demonstrates.
 > [VALIDATION.md](../../VALIDATION.md) for what has been checked against what and
 > SPEC.md section 7 for what the tool does not do.
 
-![The OpenEMT canvas running the showcase example](img/ui-overview.png)
+![The OpenEMT canvas running the showcase example](img/ui-classic-emt.png)
 
 ## Start here
 

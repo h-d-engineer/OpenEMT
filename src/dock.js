@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Hiva Nasiri. Commercial licensing: see LICENSING.md
 // dock.js: the docked workbench layout (DECISIONS.md 2026-12-11).
 //
-// The default page is a document: toolbar, canvas, then plots, scrolling. A
+// The base page is a document: toolbar, canvas, then plots, scrolling. A
 // skin whose SKINS entry says dock:true gets a workbench instead: tabbed
 // toolbar on top, case tree on the left, sheet in the middle, properties on the
 // right, graphs and messages docked, nothing scrolling but the panes.

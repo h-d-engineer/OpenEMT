@@ -13,8 +13,8 @@ const cnv = document.getElementById('cnv');
 // rendering code reads SKIN.* and never branches on a skin's name, so a new
 // skin is a new entry here plus a token block, not a fork of render().
 //
-// Every key of the default entry is the exact value the code hardcoded before
-// skins existed, so the default look is unchanged pixel for pixel. null means
+// Every key of the openemt entry is the exact value the code hardcoded before
+// skins existed, so that look is unchanged pixel for pixel. null means
 // "use the CSS token" (ink: --bds, the colour wires and uncategorised symbols
 // have always used).
 //
@@ -54,7 +54,10 @@ const SKINS = {
       font: 'Tahoma,"Segoe UI",Arial,sans-serif', frame: '#808080', light: true }
   }
 };
-const SKIN_DEFAULT = 'openemt';
+// Two different things: SKIN_BASE is the look of the bare stylesheet (no
+// data-skin attribute), SKIN_DEFAULT is what a visitor with no saved choice gets.
+const SKIN_BASE = 'openemt';
+const SKIN_DEFAULT = 'classic';
 let SKIN = SKINS[SKIN_DEFAULT], skinName = SKIN_DEFAULT;
 const css = n => getComputedStyle(document.querySelector('.emt')).getPropertyValue(n).trim();
 
@@ -4301,7 +4304,7 @@ function syncVconvUI() {
   if (el) el.value = (S.vconv === 'll') ? 'll' : 'ph';
 }
 // ---- skin switching. Live, with no reload and no touch of S or the run
-// results: only presentation is redrawn. The default skin REMOVES the
+// results: only presentation is redrawn. The base skin REMOVES the
 // data-skin attribute rather than setting it, so no skin selector in the CSS
 // can match and the page is exactly the pre-skin stylesheet.
 // persist=false is the ?skin= deep link: it applies for this visit without
@@ -4311,7 +4314,7 @@ function applySkin(name, persist) {
   if (!Object.prototype.hasOwnProperty.call(SKINS, name)) name = SKIN_DEFAULT;
   skinName = name; SKIN = SKINS[name];
   const root = document.documentElement;
-  if (name === SKIN_DEFAULT) root.removeAttribute('data-skin'); else root.setAttribute('data-skin', name);
+  if (name === SKIN_BASE) root.removeAttribute('data-skin'); else root.setAttribute('data-skin', name);
   if (persist) { try { localStorage.setItem('emt_skin', name); } catch (e) { /* private mode: session only */ } }
   syncSkinUI();
   buildLibrary();       // thumbnails carry the skin's ink and stroke

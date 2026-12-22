@@ -130,11 +130,12 @@ The **Library** button opens a drawer of every block, grouped by function
 with the same symbol the canvas uses. Click a block to drop it at a default
 spot, or drag it to where you want it. Each block also gets a small colored
 corner tick on the canvas matching its category, so a dense schematic is
-scannable at a glance. The gear menu also holds an **Appearance** setting: the
-default look, or **Classic EMT**, which has the colours and the window layout of
-a traditional desktop EMT program: a white sheet with thin black line art,
+scannable at a glance. The app opens in the **Classic EMT** look, which has the
+colours and the window layout of a traditional desktop EMT program: a white sheet with thin black line art,
 tabbed controls on top, a case tree on the left, properties on the right, and
-docked graphs and messages below. See the
+docked graphs and messages below. The **Skin** setting on the View tab (or in
+the gear menu, under Appearance) switches to the **OpenEMT** look, a scrolling
+page that follows your system's light or dark mode. See the
 [wiki](docs/wiki/interface.md#the-docked-layout).
 
 After a run, small animated markers march along each wire showing which way

@@ -4581,3 +4581,13 @@ that moves the sequence is noticed. It is a regression check, not evidence that 
 Removing one scripted event at a time showed that the blackout needs the scripted load
 shed: without it the ties never open. The example's pages say so. A shed relay that acts on
 measured frequency would remove that script, and is not built.
+
+## 2026-12-22: Classic EMT is the default skin
+
+New visitors now get Classic EMT, and with it the docked layout on a large enough window,
+because its look and layout are what engineers coming from desktop EMT programs already know.
+A saved choice still wins, and `?skin=openemt` opens the previous look. This supersedes the
+2026-12-11 entry only on which skin is the default. The code now separates `SKIN_BASE` (the
+bare stylesheet, no `data-skin` attribute) from `SKIN_DEFAULT` (what a visitor with no saved
+choice gets); one constant used to mean both. Known cost: Classic EMT is light-only, so a
+visitor in dark mode gets a light page until they switch.
