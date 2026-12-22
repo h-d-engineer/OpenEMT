@@ -38,7 +38,7 @@ more than one, npx runs only the bin whose name matches the package, so a plain
 fails with "could not determine executable to run".
 
 The first launch downloads the package and takes a few seconds; later launches
-use the npm cache. Pin a version with `@openemt/openemt@0.1.1` if you want a
+use the npm cache. Pin a version with `@openemt/openemt@0.1.2` if you want a
 client's behaviour frozen. To avoid the download entirely,
 `npm install -g @openemt/openemt` once and then use
 `"command": "openemt-mcp", "args": []`.

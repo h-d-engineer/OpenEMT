@@ -22,7 +22,7 @@ than a hand-maintained summary of it. All three call the same `simulate()` and
 circuit, solve it, and query results by stable block ID: the same loop an
 engineer runs in the canvas, not a wrapper bolted onto one.
 
-Maturity: **beta, v0.1.1.** The block models are averaged and simplified by
+Maturity: **beta, v0.1.2.** The block models are averaged and simplified by
 design (the concept-validation layer that runs *before* anyone opens PSCAD),
 every block is checked against an analytical or independent-solver reference,
 and every known limitation is written down. Read
@@ -538,7 +538,7 @@ SOC ramping down once it carries the load.
 ## Validation
 
 `node smoke_test.js` runs every block in canned circuits headless and checks
-the results against analytical or independent-solver references (151 checks,
+the results against analytical or independent-solver references (153 checks,
 per-block PASS/FAIL summary). [`VALIDATION.md`](VALIDATION.md) is the
 manifest: per-block checks, reference types, tolerances, and the rationale
 for each tolerance band. Every new block ships with its checks appended to
@@ -574,7 +574,7 @@ the final frequency lands on nominal.
 
 ## Status
 
-Version 0.1.1. Roadmap (SPEC.md section 5) complete through item 37, with one
+Version 0.1.2. Roadmap (SPEC.md section 5) complete through item 37, with one
 exception: item 9 (the per-block validation suite) stays open until an external
 reference-tool cross-check exists. The analytical and independent-solver checks
 are in place (see VALIDATION.md), but that last class is non-negotiable before
