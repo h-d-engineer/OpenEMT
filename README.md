@@ -358,7 +358,7 @@ local model (Claude Code + qwen or similar):
 
 **[`examples/README.md`](examples/README.md) is the index**: one table row per
 shipped example, with the run mode, what it demonstrates, and where its data
-came from. Thirteen curated cases ship in [`examples/`](examples/), each with its own
+came from. Sixteen curated cases ship in [`examples/`](examples/), each with its own
 [wiki page](docs/wiki/examples.md):
 
 | | |
@@ -369,6 +369,7 @@ came from. Thirteen curated cases ship in [`examples/`](examples/), each with it
 | `datacenter_distributed` | the same 1 GW site with rack batteries: cooling trips, the servers ride through and return to the grid |
 | `datacenter_central` | the same 1 GW site behind central UPS: the servers notice nothing, the grid waits 13.5 s for its load |
 | `datacenter_mixed` | a 900 MW campus of four different blocks through a phase-to-phase fault, compared with PNNL's published curves |
+| `iberian_cascade` | an 11-bus concept model of a cascading blackout on the Iberian grid, with a full report (not a reproduction of the 2025 event) |
 | `ieee9bus`, `ieee39bus` | the WSCC 9-bus and IEEE 39-bus New England benchmarks, from primary sources |
 | `iec60909_hv_network`, `ieee_harmonics_14bus` | PSS/E RAW imports checked against the source cases' own bus voltages (load-flow only, deliberately) |
 | `radial_feeder` | the gentlest starting point: a feeder, three transformers, one breaker trip |

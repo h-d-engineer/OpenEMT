@@ -66,6 +66,7 @@ interface, and what every shipped example demonstrates.
 [single_phase_gfm_lateral](example-single_phase_gfm_lateral.md) ·
 [syncgen_droop](example-syncgen_droop.md) ·
 [ieee9bus](example-ieee9bus.md) ·
+[iberian_cascade](example-iberian_cascade.md) ·
 [ieee39bus](example-ieee39bus.md) ·
 [iec60909_hv_network](example-iec60909_hv_network.md) ·
 [ieee_harmonics_14bus](example-ieee_harmonics_14bus.md)

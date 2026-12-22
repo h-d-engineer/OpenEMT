@@ -5160,6 +5160,33 @@ console.log('gfm status:', els_stubs.stat.textContent);
  }
 }
 
+// ---- iberian_cascade: an 11-bus concept model of an overvoltage cascade that ends
+// in a blackout. A REGRESSION check, not a validation: it pins the sequence the case
+// is published with (which relay element opens what, in which order, France intact),
+// so a solver or relay change cannot rewrite the story on its wiki page unnoticed.
+{
+ const ex=JSON.parse(fs.readFileSync('examples/iberian_cascade.json','utf8'));
+ S.blocks.length=0; S.wires.length=0; S.vconv=ex.vconv||'ph'; S.blocks.push(...ex.blocks); S.wires.push(...ex.wires);
+ const pf=solvePowerFlow(), r=pf.converged?simulate(3,ex.sim.duration,null,ex.sim.dtUs,ex.sim.plotUs):{err:'power flow did not converge'};
+ S.vconv='ph';
+ if(r.err){ console.log('iberian_cascade error:',r.err,'FAIL'); record('fixture:iberian_cascade','Iberian cascade sequence',false); }
+ else {
+  const T0=6000, I=id=>r.ic[r.curMeta.findIndex(m=>m.id===id)];
+  // opening time of a breaker: the last sample where any pole carries over 2% of its peak
+  const opened=id=>{const i=I(id),lim=0.02*i.reduce((a,p)=>p.reduce((x,y)=>Math.max(x,Math.abs(y)),a),0);let k=r.t.length-1;while(k>0&&!i.some(p=>Math.abs(p[k])>lim))k--;return k===r.t.length-1?null:(r.t[k]-T0)/1000;};
+  const seq=[[67,0.0045],[71,0.161],[75,0.3045],[87,0.456],[40,1.8225],[43,1.849],[79,1.9185],[99,4.0975],[103,4.126],[95,4.345],[91,4.3555],[83,4.647],[107,4.6495],[111,4.8985],[57,5.2605],[65,5.2675],[49,5.28],[53,6.3245],[61,6.327]];
+  // instants the current stops; the report and wiki quote a one-cycle rms, about 18 ms later
+  const got=seq.map(([id])=>opened(id)), worst=Math.max(...got.map((t,i)=>t==null?99:Math.abs(t-seq[i][1]))), okT=worst<0.003;
+  const why={71:'59',75:'59',87:'59',79:'59',99:'81U',103:'81U',95:'81U',91:'81U',83:'81U',107:'81U',111:'81U',57:'81U',65:'81U',49:'81U',53:'27',61:'27'};
+  const okC=ex.blocks.filter(b=>b.type==='gtrip').every(b=>r.curMeta.find(m=>m.id===b.id).cause===why[b.params.brkId]);
+  const rms=(name,ms)=>{const b=ex.blocks.find(x=>x.type==='bus'&&x.params.name===name),v=r.vp[r.probeMeta.findIndex(m=>m.id===b.id)],e=r.t.findIndex(t=>t>=ms);let q=0;for(let k=e-40;k<e;k++)for(let p=0;p<3;p++)q+=v[p][k]**2;return Math.sqrt(q/120)/(400e3/Math.sqrt(3));};
+  const names=ex.blocks.filter(b=>b.type==='bus').map(b=>b.params.name), pre=names.map(n=>rms(n,T0-10)), end=names.map(n=>rms(n,ex.sim.duration-1)), fr=names.indexOf('France');
+  const okV=pre.every(v=>v>0.94&&v<1.04)&&end.every((v,i)=>i===fr?v>0.98&&v<1.01:v<0.01);
+  console.log('iberian_cascade: 19 breakers open in the published order, worst',(worst*1000).toFixed(0),'ms (3)',okT?'PASS':'FAIL','; each relay trips on its published element',okC?'PASS':'FAIL','; before',Math.min(...pre).toFixed(3)+' to '+Math.max(...pre).toFixed(3),'pu, after: Iberia max',Math.max(...end.filter((v,i)=>i!==fr)).toFixed(4),'France',end[fr].toFixed(3),okV?'PASS':'FAIL');
+  record('fixture:iberian_cascade','11-bus cascade: breaker sequence, relay causes, blackout in Iberia with France intact',okT&&okC&&okV);
+ }
+}
+
 // ---- datacenter_central: the 1 GW site behind 1 MVA double-conversion UPS, after
 // PNNL's DML_DC2_Central_UPS. References: a separate phasor program (no OpenEMT
 // code in it) and the meter readings printed on the report's schematic, which

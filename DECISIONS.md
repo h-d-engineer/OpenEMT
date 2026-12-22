@@ -4567,3 +4567,17 @@ wrong; higher PLL gains were rejected because they shift every relay's dynamics.
 trips move only where lock used to return late after a start-up ring (two smoke timings,
 both earlier). Any study run before this date that has 81 elements on a fast frequency
 collapse must be rerun to pick it up.
+
+## 2026-12-21: iberian_cascade ships as a concept example, its report as a release file
+
+The 11-bus cascade study becomes a curated example because it is the only case where the
+`gtrip`, `zrel` out-of-step and breaker blocks have to work together on a large network,
+and it already found one relay defect (the entry above). The link opens the schematic without
+starting the run, which takes about 20 s. The report is a 10 MB PDF, so it is attached to a
+GitHub release instead of being committed: git history would carry every revision for good.
+The smoke check compares breaker instants with recorded ones, so any solver or relay change
+that moves the sequence is noticed. It is a regression check, not evidence that the model is right.
+
+Removing one scripted event at a time showed that the blackout needs the scripted load
+shed: without it the ties never open. The example's pages say so. A shed relay that acts on
+measured frequency would remove that script, and is not built.

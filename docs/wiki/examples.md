@@ -2,7 +2,7 @@
 
 [Wiki home](README.md)
 
-Thirteen curated cases ship inside the app. Open one from **Examples…** in the
+Sixteen curated cases ship inside the app. Open one from **Examples…** in the
 toolbar, from a link below, or from a terminal by name. Each file carries its own
 run settings (duration, time step, phase mode, voltage convention, Init from PF),
 so **Load** then **Run** gives the intended study. The one-line index with data
@@ -23,6 +23,7 @@ sources is [examples/README.md](../../examples/README.md).
 | [syncgen_droop](example-syncgen_droop.md) | [run](https://openemt.pro/?example=syncgen_droop&pf=1&run=1) | EMT, 3-ph only | Two synchronous machines sharing a load step |
 | [ieee9bus](example-ieee9bus.md) | [run](https://openemt.pro/?example=ieee9bus&pf=1&run=1) | EMT, 3-ph only | The WSCC 9-bus, 3-machine system with an outage and reclose |
 | [ieee39bus](example-ieee39bus.md) | [run](https://openemt.pro/?example=ieee39bus&pf=1&run=1) | EMT, 3-ph only | The New England 39-bus, 10-machine system |
+| [iberian_cascade](example-iberian_cascade.md) | [open](https://openemt.pro/?example=iberian_cascade) | EMT, 3-ph only | A concept model of a cascading blackout on 11 buses, with a full report. About 20 s to run |
 | [iec60909_hv_network](example-iec60909_hv_network.md) | [solve](https://openemt.pro/?example=iec60909_hv_network&pf=1) | Load flow | IEC 60909-4 network with three-winding transformers |
 | [ieee_harmonics_14bus](example-ieee_harmonics_14bus.md) | [solve](https://openemt.pro/?example=ieee_harmonics_14bus&pf=1) | Load flow (also runs EMT) | IEEE harmonics test system, generator reactive limits |
 
