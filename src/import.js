@@ -1121,15 +1121,23 @@ function caseToCircuit(c) {
     if (cw === 3) return (windv || 1) * (nomv > 0 ? nomv : busKV);
     return (windv || 1) * busKV;
   }
-  // Nominal (untapped) voltage base used for the IMPEDANCE base, which is not
-  // the tapped winding voltage.
   function nominalKV(nomv, busKV) { return nomv > 0 ? nomv : busKV; }
+  // Voltage base that turns a RAW leakage in pu into ohms on winding 1.
+  // PSS/E puts the impedance BETWEEN two ideal taps, t1 on bus I and t2 on
+  // bus J, so it is not on either bus: seen from winding 1 it is t1^2 * Z.
+  // xfmr3/xfmr3w keep their leakage on winding 1 itself, where V1 is already
+  // the tapped voltage, so the t1^2 has to go into the ohms. Leaving it out is
+  // exact at t1 = 1 and silently wrong everywhere else. The per-unit base is
+  // the bus voltage for CZ=1 and the winding's NOMV for CZ=2 and 3.
+  function leakKV(nomv, busKV, tappedKV, cz) {
+    return (cz === 1 ? busKV : nominalKV(nomv, busKV)) * tappedKV / busKV;
+  }
   // Leakage pu -> ohms on the winding-1 side, per the CZ (impedance) code.
   // CZ=1: pu on system MVA base and the winding bus voltage.
   // CZ=2: pu on the transformer MVA base (SBASEn-m) and NOMV.
   // CZ=3: R is the load loss in WATTS and X is |Z| pu on the transformer base;
   //       recover R,X in pu before converting (a real conversion, not a guess).
-  function leakOhms(rIn, xIn, sbaseWind, nomKV, cz) {
+  function leakOhms(rIn, xIn, sbaseWind, baseKV, cz) {
     var r = rIn, x = xIn, mva = c.sbase;
     if (cz === 2) { mva = sbaseWind; }
     else if (cz === 3) {
@@ -1139,7 +1147,7 @@ function caseToCircuit(c) {
       r = rpu;
       x = Math.sqrt(Math.max(0, zmag * zmag - rpu * rpu));
     }
-    var zb = zbase(nomKV, mva);
+    var zb = zbase(baseKV, mva);
     return { R: r * zb, L_mH: (x * zb) / TWO_PI_F * 1000 };
   }
   // Magnetizing susceptance MAG2 (pu on SBASE1-2, winding-1 LL base) -> per-phase
@@ -1215,7 +1223,7 @@ function caseToCircuit(c) {
     var kv1 = busRec(t.i).baseKV || 1, kv2 = busRec(t.j).baseKV || 1;
     var v1 = windingKV(t.windv1, t.nomv1, kv1, t.cw);
     var v2 = windingKV(t.windv2, t.nomv2, kv2, t.cw);
-    var lk = leakOhms(t.r, t.x, t.sbase12, nominalKV(t.nomv1, kv1), t.cz);
+    var lk = leakOhms(t.r, t.x, t.sbase12, leakKV(t.nomv1, kv1, v1, t.cz), t.cz);
     var sh = t.ang2 - t.ang1;
     if (sh && !isD(sh)) oddAng++;
     countSilentDelta(t.vecgrp, [sh]);
@@ -1257,12 +1265,12 @@ function caseToCircuit(c) {
     var r1 = star(z12.r, z23.r, z31.r), x1 = star(z12.x, z23.x, z31.x);
     var r2 = star(z12.r, z31.r, z23.r), x2 = star(z12.x, z31.x, z23.x);
     var r3 = star(z23.r, z12.r, z31.r), x3 = star(z23.x, z12.x, z31.x);
-    var zb = zbase(nominalKV(t.nomv1, kv1), c.sbase); // primary-referred
+    var v1 = windingKV(t.windv1, t.nomv1, kv1, t.cw);
+    var zb = zbase(leakKV(t.nomv1, kv1, v1, t.cz), c.sbase); // primary-referred
     var toL = function (x) { return (x * zb) / TWO_PI_F * 1000; };
     var Lm = magLm(t.mag2, t.sb12, nominalKV(t.nomv1, kv1));
     if (t.mag2 > 0) magN++;
     else if (t.mag2 < 0) magCapN++;
-    var v1 = windingKV(t.windv1, t.nomv1, kv1, t.cw);
     var v2 = windingKV(t.windv2, t.nomv2, kv2, t.cw);
     var v3 = windingKV(t.windv3, t.nomv3, kv3, t.cw);
     // xfmr3w's primary is always Y; a ~30 deg shift on a winding means it is the

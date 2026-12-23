@@ -225,6 +225,53 @@ function approxPct(sim, exp) { return Math.abs(sim - exp) / Math.abs(exp) * 100;
   check('...and that drop is real, not a no-load case', vm('VG-YND1') < 0.995, vm('VG-YND1'));
 }
 
+// ---- Off-nominal taps (tests/fixtures/psse_taps.raw) ------------------------
+// PSS/E puts a transformer's leakage between two ideal taps, so seen from
+// winding 1 it is t1^2 * Z. xfmr3/xfmr3w keep the leakage ON winding 1, and
+// until 2026-12-23 the t1^2 was missing: exact at a nominal tap, wrong at every
+// other one, with no warning. Each unit here is a radial feed from a 1.0 pu
+// slack into the same constant-power load, so the exact answer is a two-bus
+// closed form, worked below in per unit with nothing shared with the importer.
+{
+  const em = new OpenEMT();
+  const r = em.importCase(path.resolve(__dirname, '..', 'tests', 'fixtures', 'psse_taps.raw'));
+  check('import psse_taps', !(r && r.err), JSON.stringify(r && r.err));
+  const pf = em.runPowerFlow({ nrTol: 1e-12 });
+  check('taps case converges', pf.converged && !pf.err, pf.err || ('iters=' + pf.iters));
+  const bn = Object.fromEntries((pf.busBlocks || []).map(b => [b.name, b.Vpu]));
+  // |V2| behind E = t2/t1 and t2^2 * (R + jX), feeding P + jQ: the larger root
+  // of u^2 + (2(RP + XQ) - E^2) u + |Z|^2 |S|^2 = 0 with u = |V2|^2.
+  const exact = (t1, t2, R, X) => {
+    const P = 0.4, Q = 0.3, E2 = (t2 / t1) ** 2, r2 = R * t2 * t2, x2 = X * t2 * t2;
+    const b = 2 * (r2 * P + x2 * Q) - E2, c = (r2 * r2 + x2 * x2) * (P * P + Q * Q);
+    return Math.sqrt((-b + Math.sqrt(b * b - 4 * c)) / 2);
+  };
+  const k = (220 / 230) ** 2; // CZ=2 leakage is on NOMV, not on the bus base
+  [['TAP-NOM', 'nominal tap', exact(1, 1, 0.01, 0.2)],
+    ['TAP-W1', 'winding 1 tap 0.9', exact(0.9, 1, 0.01, 0.2)],
+    ['TAP-KV', 'the same unit with kV taps on its own 50 MVA base', exact(0.9, 1, 0.01, 0.2)],
+    ['TAP-W2', 'winding 2 tap 1.05', exact(1, 1.05, 0.01, 0.2)],
+    ['TAP-DLT', 'delta winding 1 tap 0.9', exact(0.9, 1, 0.01, 0.2)],
+    ['TAP-NMV1', 'CZ=1 ignores NOMV1', exact(0.9, 1, 0.01, 0.2)],
+    ['TAP-NMV2', 'CZ=2 leakage is on NOMV1', exact(0.9, 1, 0.01 * k, 0.2 * k)],
+    ['TAP-3W', 'three-winding, winding 1 tap 0.9', exact(0.9, 1, 0.01, 0.2)],
+  ].forEach(([bus, what, want]) => check('tap: ' + what + ' = ' + want.toFixed(5) + ' pu',
+    Math.abs(bn[bus] - want) < 1e-7, bn[bus]));
+}
+
+// The shipped IEC 60909 example is an import whose six transformers all sit off
+// nominal, so it carried the same error. Its docs claim agreement with the source
+// case's stored voltages to the precision they are written in: hold it to that.
+{
+  const em = new OpenEMT();
+  em.loadExample('iec60909_hv_network');
+  const bn = Object.fromEntries((em.runPowerFlow().busBlocks || []).map(b => [b.name, b.Vpu]));
+  const src = { BUS2: 1.00702, BUS3: 1.00845, BUS4: 1.01078, BUS7: 0.99674, BUS8: 0.92312, BUS81: 0.92312 };
+  const off = Object.keys(src).filter(n => !(Math.abs(bn[n] - src[n]) < 1e-5));
+  check('iec60909 example reproduces its source voltages', off.length === 0,
+    off.map(n => n + '=' + bn[n]).join(' '));
+}
+
 // ---- HVDC as scheduled injection (tests/fixtures/psse_hvdc.raw) -------------
 // Eleven radial 230 kV spurs off one slack, each carrying a single converter
 // terminal, so every terminal's scheduled power is readable straight off the pq

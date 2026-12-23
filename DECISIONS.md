@@ -4617,3 +4617,19 @@ within 1e-10 pu, and the 145-bus case within 1e-4 pu (next item).
 a source into a load of the same size. That affected PSS/E imports as well. It is now a
 negative constant-impedance load at the file's stored voltage, which is what limits the
 145-bus agreement: the file stores rounded voltages.
+
+## 2026-12-23: PSS/E leakage impedance follows the winding 1 tap
+
+PSS/E puts a transformer's leakage between two ideal taps, so seen from winding 1 it is the
+tap squared times the per-unit value. `xfmr3` and `xfmr3w` keep the leakage on winding 1 at
+its tapped voltage, and the importer left the square out: exact at a nominal tap, silently
+wrong elsewhere (0.9 tap, 0.2 pu reactance, 50 MVA load: 1.031 instead of 1.048 pu). This
+corrects the 2026-07-23 entry, which chose the nominal voltage as the impedance base without
+the tap. The per-unit base itself is now the bus voltage for CZ=1 and `NOMV1` for CZ=2 and 3.
+
+Checked on transformers whose flow and end voltages are both stored in the source cases: 74
+tapped units now reproduce the stored voltage within about 0.00001 pu, against errors of up to 0.27
+before. No available case has `NOMV1` different from the bus base, so that rule rests on the
+closed-form fixture and on MATPOWER's converter using the same one. For a three-winding unit
+all pairs use winding 1's base, as before. `iec60909_hv_network` had the error in all six
+transformers and is corrected; `ieee_harmonics_14bus` has nominal taps and is unchanged.

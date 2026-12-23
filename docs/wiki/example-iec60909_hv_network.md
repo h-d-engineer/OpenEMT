@@ -18,8 +18,9 @@ demonstration of the `xfmr3w` block.
 
 Press **Power flow** (the link above does this on arrival). Newton-Raphson
 converges in **3 iterations** and every bus is annotated with its voltage and
-angle; all are inside the band (green). The bus magnitudes land within **0.001 pu**
-of the voltages the source case carries.
+angle; all are inside the band (green). The bus magnitudes match
+the voltages the source case carries within **0.00001 pu**, the precision it writes
+them in.
 
 ```bash
 openemt pf iec60909_hv_network
@@ -40,6 +41,6 @@ This is a **load-flow example, not an EMT study**. A RAW file carries no dynamic
 data, so the importer gives every machine generic placeholder inertia and droop
 (it says so on import). A transient run from those placeholders produces a
 plausible-looking answer that means nothing, and here it visibly diverges at
-about 630 ms. Turning it into a real EMT study means supplying per-machine
+about 670 ms. Turning it into a real EMT study means supplying per-machine
 dynamics and reconsidering the constant-power loads. `smoke_test.js` checks its
 bus voltages against the source case.

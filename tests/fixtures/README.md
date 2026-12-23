@@ -25,7 +25,7 @@ they double as minimal working demos of the block features listed below.
 
 ## Importer fixture
 
-Three hand-written, IP-clean PSS/E RAW cases feed the importer regression in
+Hand-written, IP-clean PSS/E RAW cases feed the importer regression in
 `api/test_api.js` (not `smoke_test.js`). Do not commit any vendor-distributed RAW
 file here; keep these synthetic. Editing either will break assertions.
 
@@ -58,6 +58,13 @@ were running. This case asserts the corrected `MBASE`/`Ra`/`Ld` against
 hand-computed values, that both the out-of-service generator and the
 out-of-service branch are dropped, and that the case power-flows. Keep
 `psse_3bus.raw` free of `@!` lines: it is what guards the positional fallback.
+
+[`psse_taps.raw`](psse_taps.raw) (REV 33, added 2026-12-23) holds the **leakage
+impedance at off-nominal taps**: eight radial units off one 1.0 pu slack, all with
+the same load, covering a tap on winding 1, on winding 2, in kV on the unit's own MVA
+base, on a delta winding 1, with `NOMV1` different from the bus base under both CZ=1
+and CZ=2, and on a three-winding unit. The expected voltages are the two-bus closed
+form, worked in `api/test_api.js` without the importer.
 
 [`matpower_7bus.m`](matpower_7bus.m) (added 2026-12-22) is a hand-written MATPOWER
 case, not derived from any distributed one. Its rows cover an off-nominal tap,
