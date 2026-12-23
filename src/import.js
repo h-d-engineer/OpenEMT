@@ -4,12 +4,12 @@
 //
 // Pure module (no DOM). Concatenated into the browser bundle after blocks.js and
 // loaded into the api/core.js vm sandbox, so importCase()/parsePsseRaw()/
-// caseToCircuit() are callable identically in the browser and headless. No
+// parseMatpower()/caseToCircuit() are callable identically in the browser and headless. No
 // runtime dependency on any external tool — clients get only OpenEMT.
 //
-// Currently supports PSS/E RAW (revisions 30–36). importCase() is the dispatcher
-// seam where other vendor formats (PowerWorld .aux, OpenDSS .dss, ...) slot in
-// later. See DECISIONS.md for the version-policy and unit-convention rationale.
+// Supports PSS/E RAW (revisions 30–36) and MATPOWER cases (.m, format version
+// 2). importCase() is the dispatcher seam where other formats (PowerWorld .aux,
+// OpenDSS .dss, ...) slot in later. See DECISIONS.md for the version-policy and unit-convention rationale.
 //
 // Unit conventions on the OpenEMT side (see blocks.js): voltages in volts,
 // power in kW/kvar, machine base in kVA, R in Ω, L in mH, C in µF. RAW is
@@ -453,6 +453,412 @@ function parsePsseRaw(text) {
     xfmrs3w: xfmrs3w, dcInj: dcInj, warnings: warnings };
 }
 
+// ---- MATPOWER case files (.m, case format version 2) ----------------------
+// A MATPOWER case is a MATLAB function, not a data file, so "reading" one means
+// interpreting MATLAB. This is a deliberately tiny interpreter: literal scalars,
+// strings, matrices and cells assigned to fields of the case struct, plus the
+// one computed form the distributed cases really use (a column, or a set of
+// columns, scaled by a scalar: the ohm-to-pu and kW-to-MW conversions at the end
+// of the distribution feeders). Anything else is REFUSED with the statement
+// quoted, never skipped: a dropped unit conversion yields a case that imports
+// cleanly and is wrong by a factor of a thousand. Nothing is ever eval()ed.
+
+// Column numbers (1-based) of the documented case format, by its own names.
+var MP_COLS = {
+  bus: { BUS_I: 1, BUS_TYPE: 2, PD: 3, QD: 4, GS: 5, BS: 6, BUS_AREA: 7, VM: 8, VA: 9,
+    BASE_KV: 10, ZONE: 11, VMAX: 12, VMIN: 13 },
+  gen: { GEN_BUS: 1, PG: 2, QG: 3, QMAX: 4, QMIN: 5, VG: 6, MBASE: 7, GEN_STATUS: 8,
+    PMAX: 9, PMIN: 10 },
+  branch: { F_BUS: 1, T_BUS: 2, BR_R: 3, BR_X: 4, BR_B: 5, RATE_A: 6, RATE_B: 7,
+    RATE_C: 8, TAP: 9, SHIFT: 10, BR_STATUS: 11 }
+};
+// Nominal kV for a case whose baseKV column is zero (several IEEE cases). Any
+// uniform value gives the same per-unit answer; this one is only a label.
+var MP_KV_FALLBACK = 138;
+
+// Split MATLAB source into statements: comments and '...' continuations removed,
+// newlines kept inside brackets (they separate matrix rows).
+function _mpStatements(text) {
+  var src = String(text).replace(/\r\n?/g, '\n');
+  var out = [], cur = '', depth = 0, k = 0, n = src.length;
+  function flush() { var s = cur.trim(); if (s) out.push(s); cur = ''; }
+  while (k < n) {
+    var ch = src[k];
+    if (ch === '%') {
+      var ls = src.lastIndexOf('\n', k - 1) + 1, le = src.indexOf('\n', k);
+      if (le < 0) le = n;
+      if (src.slice(ls, le).trim() === '%{') { // block comment, nestable
+        var d = 0, p = ls;
+        while (p < n) {
+          var e = src.indexOf('\n', p); if (e < 0) e = n;
+          var t = src.slice(p, e).trim();
+          if (t === '%{') d++; else if (t === '%}' && --d === 0) { p = e; break; }
+          p = e + 1;
+        }
+        k = Math.min(p, n); continue;
+      }
+      k = le; continue;
+    }
+    if (ch === '.' && src.substr(k, 3) === '...') {
+      var nl = src.indexOf('\n', k); k = nl < 0 ? n : nl + 1; cur += ' '; continue;
+    }
+    // A quote straight after an operand is a transpose, not a string.
+    if (ch === '"' || (ch === "'" && !/[\w)\]}.']/.test(cur.slice(-1)))) {
+      var q = k + 1;
+      while (q < n && src[q] !== '\n') {
+        if (src[q] === ch) { if (src[q + 1] === ch) { q += 2; continue; } break; }
+        q++;
+      }
+      cur += src.slice(k, q + 1); k = q + 1; continue;
+    }
+    if (ch === '[' || ch === '{' || ch === '(') depth++;
+    else if (ch === ']' || ch === '}' || ch === ')') depth = Math.max(0, depth - 1);
+    if (depth === 0 && (ch === ';' || ch === '\n' || ch === ',')) { flush(); k++; continue; }
+    cur += ch; k++;
+  }
+  flush();
+  return out;
+}
+
+function _mpNumber(tok) {
+  if (/^[+-]?(\d+\.?\d*|\.\d+)([eEdD][+-]?\d+)?$/.test(tok)) return parseFloat(tok.replace(/[dD]/, 'e'));
+  var m = /^([+-]?)(inf|nan)$/i.exec(tok);
+  if (!m) return null;
+  return m[2].toLowerCase() === 'nan' ? NaN : (m[1] === '-' ? -Infinity : Infinity);
+}
+
+// '[ ... ]' of plain numbers -> array of rows, or null when it holds anything else.
+function _mpMatrix(s) {
+  var rows = [], lines = s.slice(1, -1).split(/[;\n]/);
+  for (var r = 0; r < lines.length; r++) {
+    var toks = lines[r].split(/[\s,]+/).filter(Boolean);
+    if (!toks.length) continue;
+    var row = [];
+    for (var c = 0; c < toks.length; c++) {
+      var v = _mpNumber(toks[c]);
+      if (v === null) return null;
+      row.push(v);
+    }
+    if (rows.length && row.length !== rows[0].length) return null;
+    rows.push(row);
+  }
+  return rows;
+}
+
+// Scalar arithmetic: numbers, earlier scalars, + - * / ^ (and dotted forms),
+// parentheses, a few functions, S.baseMVA and S.table(row, COL). Returns null
+// for anything outside that. Precedence is MATLAB's: ^ is LEFT associative and
+// binds tighter than unary minus.
+function _mpScalar(src, vars, mpc, sv) {
+  var toks = src.match(/\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?|[A-Za-z_][\w.]*|\.?[*\/^]|[-+(),]|\S/g) || [];
+  var p = 0, FN = { sin: Math.sin, cos: Math.cos, tan: Math.tan, acos: Math.acos, sqrt: Math.sqrt };
+  function has(o, key) { return Object.prototype.hasOwnProperty.call(o, key); }
+  function want(t) { if (toks[p++] !== t) throw 0; }
+  function sum() {
+    var v = prod();
+    while (toks[p] === '+' || toks[p] === '-') v = toks[p++] === '+' ? v + prod() : v - prod();
+    return v;
+  }
+  function prod() {
+    var v = unary();
+    while (/^\.?[*\/]$/.test(toks[p] || '')) v = /\*/.test(toks[p++]) ? v * unary() : v / unary();
+    return v;
+  }
+  function unary() {
+    if (toks[p] === '-') { p++; return -unary(); }
+    if (toks[p] === '+') { p++; return unary(); }
+    var v = atom();
+    while (/^\.?\^$/.test(toks[p] || '')) {
+      p++; var sg = 1;
+      while (toks[p] === '-' || toks[p] === '+') if (toks[p++] === '-') sg = -sg;
+      v = Math.pow(v, sg * atom());
+    }
+    return v;
+  }
+  function atom() {
+    var t = toks[p++];
+    if (t === undefined) throw 0;
+    if (t === '(') { var v = sum(); want(')'); return v; }
+    var num = _mpNumber(t);
+    if (num !== null) return num;
+    if (has(FN, t)) { want('('); var a = sum(); want(')'); return FN[t](a); }
+    if (has(vars, t)) return vars[t];
+    if (t === 'pi') return Math.PI;
+    if (t === sv + '.baseMVA' && typeof mpc.baseMVA === 'number') return mpc.baseMVA;
+    var tbl = t.slice(sv.length + 1);
+    if (t.indexOf(sv + '.') === 0 && has(MP_COLS, tbl) && mpc[tbl]) {
+      want('('); var row = sum(); want(',');
+      var cn = toks[p++], ci = has(MP_COLS[tbl], cn) ? MP_COLS[tbl][cn] : _mpNumber(cn || '');
+      want(')');
+      var rr = mpc[tbl][row - 1];
+      if (!rr || !(ci >= 1) || rr[ci - 1] === undefined) throw 0;
+      return rr[ci - 1];
+    }
+    throw 0;
+  }
+  try { var res = sum(); return p === toks.length && isFinite(res) ? res : null; } catch (e) { return null; }
+}
+
+// Interpret the file into the raw case struct. Returns { mpc } or { err }.
+function _mpInterpret(text) {
+  var st = _mpStatements(text), sv = 'mpc', mpc = {}, vars = {}, m;
+  function refuse(s, why) {
+    var q = s.replace(/\s+/g, ' ');
+    return { err: 'Unsupported MATLAB statement in the case file: "' + (q.length > 90 ? q.slice(0, 90) + '...' : q) +
+      '". ' + (why || 'Only literal data and simple unit conversions are read, because skipping a statement could ' +
+      'silently change the case. In MATLAB or Octave, savecase(\'new.m\', loadcase(\'old.m\')) writes a plain copy.') };
+  }
+  function colList(tbl, s) {
+    var names = s.trim().replace(/^\[|\]$/g, '').split(/[\s,]+/).filter(Boolean), cols = [];
+    for (var a = 0; a < names.length; a++) {
+      var own = Object.prototype.hasOwnProperty.call(MP_COLS[tbl], names[a]);
+      var c = own ? MP_COLS[tbl][names[a]] : (/^\d+$/.test(names[a]) ? +names[a] : 0);
+      if (!(c >= 1)) return null;
+      cols.push(c);
+    }
+    return cols.length ? cols : null;
+  }
+  for (var k = 0; k < st.length; k++) {
+    var s = st[k];
+    if ((m = /^function\b([\s\S]*)$/.exec(s))) {
+      if (k > 0) return refuse(s);
+      var h = /^\s*([A-Za-z]\w*)\s*=/.exec(m[1]);
+      if (!h) return { err: 'This looks like a MATPOWER version 1 case (separate output matrices), which is not ' +
+        'supported. In MATLAB or Octave, savecase(\'new.m\', loadcase(\'old.m\')) converts it to version 2.' };
+      sv = h[1]; continue;
+    }
+    if (/^(end|return|endfunction|define_constants)$/.test(s)) continue;
+    if (/^\[[\w\s,~]*\]\s*=\s*idx_\w+$/.test(s)) continue; // standard column-name constants
+    // struct.field = value
+    if ((m = /^([A-Za-z]\w*)\.([\w.]+)\s*=(?!=)\s*([\s\S]+)$/.exec(s)) && m[1] === sv) {
+      var f = m[2], rhs = m[3].trim(), used = /^(version|baseMVA|bus|gen|branch|dcline|bus_name)$/.test(f);
+      if (!used) continue; // costs, generator types, areas...: not part of the network
+      if (f === 'version') mpc.version = rhs.replace(/['"]/g, '');
+      else if (f === 'baseMVA') {
+        var bm = _mpScalar(rhs, vars, mpc, sv);
+        if (bm === null) return refuse(s);
+        mpc.baseMVA = bm;
+      } else if (f === 'bus_name') {
+        if (!/^\{[\s\S]*\}$/.test(rhs)) return refuse(s);
+        mpc.bus_name = (rhs.match(/'(?:[^'\n]|'')*'|"[^"\n]*"/g) || [])
+          .map(function (x) { return x.slice(1, -1).replace(/''/g, "'").trim(); });
+      } else {
+        var mat = /^\[[\s\S]*\]$/.test(rhs) ? _mpMatrix(rhs) : null;
+        if (!mat) return refuse(s, 'The ' + f + ' table must be a plain matrix of numbers with equal-length rows.');
+        mpc[f] = mat;
+      }
+      continue;
+    }
+    // struct.table(:, cols) = struct.table(:, cols) * or / scalar
+    if ((m = /^([A-Za-z]\w*)\.(bus|gen|branch)\(\s*:\s*,\s*(\[[^\]]*\]|\w+)\s*\)\s*=\s*([A-Za-z]\w*)\.(bus|gen|branch)\(\s*:\s*,\s*(\[[^\]]*\]|\w+)\s*\)\s*\.?([*\/])\s*([\s\S]+)$/.exec(s)) &&
+        m[1] === sv && m[4] === sv && m[2] === m[5] && mpc[m[2]]) {
+      var to = colList(m[2], m[3]), from = colList(m[2], m[6]);
+      // "x / a * b" is (x / a) * b in MATLAB, so evaluate the tail against a unit left operand.
+      var fac = _mpScalar('1 ' + m[7] + ' ' + m[8], vars, mpc, sv);
+      // A bare + or - in the tail would be an offset, not a scale factor.
+      if (!to || !from || to.length !== from.length || fac === null || _mpHasTopLevelSum(m[8])) return refuse(s);
+      mpc[m[2]].forEach(function (row) {
+        var vals = from.map(function (c) { return row[c - 1] * fac; });
+        to.forEach(function (c, q) { row[c - 1] = vals[q]; });
+      });
+      continue;
+    }
+    // name = scalar expression
+    if ((m = /^([A-Za-z]\w*)\s*=(?!=)\s*([\s\S]+)$/.exec(s)) && m[1] !== sv) {
+      var val = _mpScalar(m[2], vars, mpc, sv);
+      if (val === null) return refuse(s);
+      vars[m[1]] = val; continue;
+    }
+    return refuse(s);
+  }
+  return { mpc: mpc };
+}
+
+// True when an expression adds or subtracts outside every parenthesis.
+function _mpHasTopLevelSum(s) {
+  var d = 0;
+  for (var k = 0; k < s.length; k++) {
+    if (s[k] === '(') d++;
+    else if (s[k] === ')') d--;
+    else if (d === 0 && (s[k] === '+' || s[k] === '-') && /[\w)]\s*$/.test(s.slice(0, k)) &&
+      !/(^|[^\w.])(\d+\.?\d*|\.\d+)[eE]$/.test(s.slice(0, k))) return true;
+  }
+  return false;
+}
+
+// Parse a MATPOWER case into the same normalized model parsePsseRaw() returns,
+// so caseToCircuit() is shared. opts.f0: system frequency, which the format
+// does not carry (default 60 Hz, with a warning).
+function parseMatpower(text, opts) {
+  var r = _mpInterpret(text);
+  if (r.err) return r;
+  var mpc = r.mpc, warnings = [], C = MP_COLS;
+  if (!mpc.bus || !mpc.bus.length || !mpc.branch || !mpc.gen || !(mpc.baseMVA > 0)) {
+    return { err: 'Not a complete MATPOWER case: it must define baseMVA, bus, gen and branch.' };
+  }
+  if (mpc.version && mpc.version !== '2') {
+    return { err: 'MATPOWER case format version ' + mpc.version + ' is not supported (version 2 is).' };
+  }
+  if (mpc.bus[0].length < 10 || (mpc.gen.length && mpc.gen[0].length < 10) ||
+      (mpc.branch.length && mpc.branch[0].length < 11)) {
+    return { err: 'The MATPOWER bus, gen or branch table has fewer columns than case format version 2 defines.' };
+  }
+  // NaN in a column this importer reads would become 0 or poison the solve.
+  // Bounds and ratings may legitimately be Inf; network values may not.
+  var mayInf = { QMAX: 1, QMIN: 1, PMAX: 1, PMIN: 1, RATE_A: 1, RATE_B: 1, RATE_C: 1, VMAX: 1, VMIN: 1 };
+  for (var tbl in C) for (var q = 0; q < mpc[tbl].length; q++) for (var cn in C[tbl]) {
+    var x = mpc[tbl][q][C[tbl][cn] - 1];
+    if (x === undefined ? false : (isNaN(x) || (!isFinite(x) && !mayInf[cn]))) {
+      return { err: 'MATPOWER ' + tbl + ' table, row ' + (q + 1) + ': ' + cn + ' is not a finite number.' };
+    }
+  }
+  function fin(v) { return isFinite(v) ? v : 0; }
+  var sbase = mpc.baseMVA;
+  var f0 = opts && opts.f0 ? +opts.f0 : 60;
+  if (!(opts && opts.f0)) {
+    warnings.push('A MATPOWER case does not state its system frequency; 60 Hz was assumed. ' +
+      'Import again with 50 Hz if that is what the system runs at.');
+  }
+
+  // --- Buses, with loads and shunts read from the same rows ---
+  var buses = [], byId = {}, seen = {}, dropped = 0, names = {};
+  var loads = [], shunts = [];
+  for (var b0 = 0; b0 < mpc.bus.length; b0++) {
+    var bw = mpc.bus[b0], id = bw[0];
+    if (seen[id]) return { err: 'MATPOWER bus table: bus number ' + id + ' appears twice.' };
+    seen[id] = true;
+    if (bw[1] === 4) { dropped++; continue; }
+    var nm = (mpc.bus_name && mpc.bus_name.length === mpc.bus.length && mpc.bus_name[b0]) || ('Bus ' + id);
+    if (names[' ' + nm]) nm += ' (' + id + ')'; // results are looked up by name: keep them distinct
+    names[' ' + nm] = true;
+    var bus = { i: id, name: nm, baseKV: bw[9], ide: bw[1], vm: bw[7], va: bw[8],
+      area: bw[6], zone: bw[10] || 0, owner: 0, nvhi: fin(bw[11] || 0), nvlo: fin(bw[12] || 0) };
+    buses.push(bus); byId[id] = bus;
+    // Constant impedance, nominal at the file's own bus voltage. The power flow
+    // takes a zip at its nominal P and Q, so it still solves MATPOWER's constant-
+    // power case exactly; the transient gets a load that conducts. As constant-
+    // power blocks the IEEE 14- and 39-bus cases blow up within 0.3 s. A negative
+    // load is a source, which has no passive impedance: it stays constant power.
+    if (bw[2] < 0) loads.push({ i: id, pl: bw[2], ql: bw[3], ip: 0, iq: 0, yp: 0, yq: 0 });
+    else if (bw[2] || bw[3]) loads.push({ i: id, pl: 0, ql: 0, ip: 0, iq: 0, yp: bw[2], yq: bw[3], v0: bw[7] > 0 ? bw[7] : 1 });
+    if (bw[4] || bw[5]) shunts.push({ i: id, gl: bw[4], bl: bw[5] });
+  }
+  if (loads.some(function (l) { return l.v0; })) {
+    warnings.push('Loads are constant power in the power flow, as in MATPOWER, and constant impedance in a ' +
+      'transient run (nominal at the bus voltage stored in the file).');
+  }
+  if (dropped) warnings.push(dropped + ' isolated bus(es) (type 4) were left out.');
+
+  // --- Branches in service, with both ends in the case ---
+  var brs = [], lost = 0;
+  mpc.branch.forEach(function (w) {
+    if (!(w[10] > 0)) return;
+    if (!byId[w[0]] || !byId[w[1]]) { lost++; return; }
+    brs.push({ f: w[0], t: w[1], r: w[2], x: w[3], b: w[4], rate: [fin(w[5]), fin(w[6]), fin(w[7])],
+      tap: w[8] || 1, isX: w[8] !== 0 || w[9] !== 0, shift: w[9] });
+  });
+  if (lost) warnings.push(lost + ' in-service branch(es) end on an isolated or missing bus and were left out.');
+
+  // Missing base voltages: take a neighbour's across a plain line, then fall back.
+  if (buses.some(function (b) { return !(b.baseKV > 0); })) {
+    for (var again = true; again;) {
+      again = false;
+      brs.forEach(function (e) {
+        var a = byId[e.f], z = byId[e.t];
+        if (e.isX || (a.baseKV > 0) === (z.baseKV > 0)) return;
+        if (a.baseKV > 0) z.baseKV = a.baseKV; else a.baseKV = z.baseKV;
+        again = true;
+      });
+    }
+    var noKV = 0;
+    buses.forEach(function (b) { if (!(b.baseKV > 0)) { b.baseKV = MP_KV_FALLBACK; noKV++; } });
+    warnings.push('This case leaves the base voltage of some buses at zero' + (noKV ? '; ' + noKV +
+      ' bus(es) were given a nominal ' + MP_KV_FALLBACK + ' kV' : '; it was taken from the connected lines') +
+      '. Per-unit results do not depend on it, but kV and ampere values there are not real.');
+  }
+
+  // --- Lines and transformers ---
+  // MATPOWER's transformer is an ideal tap at the FROM bus with the impedance on
+  // the TO side, and `tap` is Vf/Vt. xfmr3 keeps its leakage on winding 1, so
+  // winding 1 goes on the TO bus: the leakage is then on the untapped side, where
+  // the file puts it, and the conversion is exact. (With winding 1 on the from
+  // bus the ohms would have to be scaled by tap^2.) SHIFT is a delay from the
+  // from bus to the to bus, so winding 2 LEADS winding 1 by it: ang2 - ang1.
+  var branches = [], xfmrs = [], kvJump = 0, zeroZ = 0, negZ = 0, shifted = 0;
+  brs.forEach(function (e) {
+    var kvF = byId[e.f].baseKV, kvT = byId[e.t].baseKV;
+    if (!e.r && !e.x) { e.x = 1e-5; zeroZ++; }
+    if (e.r < 0 || e.x < 0) negZ++;
+    if (!e.isX && kvF !== kvT) { e.isX = true; kvJump++; }
+    var neg = e.b < 0;
+    if (e.isX) {
+      if (Math.abs(Math.abs(e.shift) - 30) < 5) shifted++;
+      xfmrs.push({ i: e.t, j: e.f, cw: 1, cz: 1, r: e.r, x: e.x, sbase12: sbase,
+        windv1: 1, nomv1: 0, ang1: 0, windv2: e.tap, nomv2: 0, ang2: e.shift,
+        vecgrp: '', mag1: 0, mag2: 0 });
+    } else {
+      branches.push({ i: e.f, j: e.t, r: e.r, x: e.x, b: neg ? 0 : e.b, gi: 0, bi: 0, gj: 0, bj: 0,
+        rate1: e.rate[0], rate2: e.rate[1], rate3: e.rate[2], metre: 0, len: 0 });
+    }
+    // xfmr3 has no charging, and the line block cannot hold a negative one, so
+    // put each half at its own bus. The from half sits behind the tap: /tap^2.
+    if (e.b && (e.isX || neg)) {
+      shunts.push({ i: e.f, gl: 0, bl: e.b / 2 * sbase / (e.isX ? e.tap * e.tap : 1) });
+      shunts.push({ i: e.t, gl: 0, bl: e.b / 2 * sbase });
+    }
+  });
+  if (kvJump) warnings.push(kvJump + ' line(s) join buses with different base voltages; imported as ' +
+    'transformers at nominal ratio, which is what their per-unit data describes.');
+  if (zeroZ) warnings.push(zeroZ + ' branch(es) have zero impedance; given 0.00001 pu of reactance.');
+  if (negZ) warnings.push(negZ + ' branch(es) have a negative resistance or reactance (an equivalent, not a ' +
+    'physical line). The power flow handles that; a transient run may be unstable.');
+  if (xfmrs.length) warnings.push('MATPOWER does not record transformer winding connections. ' +
+    (shifted ? shifted + ' transformer(s) with a shift near 30 degrees were imported as wye-delta with the delta ' +
+      'on the from side; the rest are' : 'All are') + ' wye-wye. Set the real connections before ' +
+    'an unbalanced-fault study.');
+
+  // --- Generators and dispatchable loads ---
+  var gens = [], disp = 0, resized = 0, genLost = 0;
+  mpc.gen.forEach(function (w) {
+    if (!(w[7] > 0)) return;
+    var bus = byId[w[0]];
+    if (!bus) { genLost++; return; }
+    if (w[9] < 0 && w[8] === 0) { // MATPOWER's own test for a dispatchable load
+      disp++;
+      if (w[1] || w[2]) loads.push({ i: w[0], pl: 0, ql: 0, ip: 0, iq: 0, yp: -w[1], yq: -w[2], v0: bus.vm > 0 ? bus.vm : 1 });
+      return;
+    }
+    var qt = w[3], qb = w[4];
+    if (bus.ide === 1) {
+      // A generator on a PQ bus holds its P and Q. The solver spells that as
+      // equal, nonzero limits (0/0 means "no limit"), hence the tiny stand-in.
+      qt = qb = w[2] || 1e-6;
+    } else {
+      // Unbounded both ways: the +/-9999 "no limit" pair caseToCircuit() knows.
+      if (qt >= 9000 && qb <= -9000) { qt = 9999; qb = -9999; }
+      if (!isFinite(qt)) qt = 9999;
+      if (!isFinite(qb)) qb = -9999;
+      if (qb > qt) { var sw = qb; qb = qt; qt = sw; }
+    }
+    // mBase is very often left at the system base, far below the machine's own
+    // output. The placeholder reactance is on this base, so a 1000 MW unit on
+    // 100 MVA would sit beyond its steady-state stability limit.
+    var p = Math.max(Math.abs(w[1]), w[8] < 9000 ? w[8] : 0), mb = w[6] > 0 ? w[6] : sbase;
+    if (mb < p) { mb = p / 0.9; resized++; }
+    gens.push({ i: w[0], pg: w[1], qg: w[2], qt: qt, qb: qb, vs: w[5] || 1, mbase: mb, zr: 0, zx: 0, pt: p });
+  });
+  if (genLost) warnings.push(genLost + ' in-service generator(s) sit on an isolated or missing bus and were left out.');
+  if (disp) warnings.push(disp + ' dispatchable load(s) (generators with negative output) imported as loads.');
+  if (resized) warnings.push(resized + ' generator(s) list an MVA base below their own output; they were given a ' +
+    'rating of output / 0.9 instead.');
+  var dcOn = (mpc.dcline || []).filter(function (w) { return w[2] > 0; }).length;
+  if (dcOn) warnings.push(dcOn + ' in-service DC line(s) are not imported. MATPOWER\'s own power flow also ' +
+    'ignores them unless they are switched on with toggle_dcline.');
+
+  return { source: 'matpower', sbase: sbase, rev: 2, f0: f0, buses: buses, loads: loads, shunts: shunts,
+    gens: gens, branches: branches, xfmrs: xfmrs, xfmrs3w: [], dcInj: [], warnings: warnings };
+}
+
 // Convert a normalized case model into an OpenEMT circuit JSON object plus a
 // warnings array. Returns { circuit, warnings }.
 function caseToCircuit(c) {
@@ -478,7 +884,7 @@ function caseToCircuit(c) {
   (c.xfmrs3w || []).forEach(function (t) { bump(t.i); bump(t.j); bump(t.k); });
   c.gens.forEach(function (gn) { bump(gn.i); });
   c.loads.forEach(function (ld) { bump(ld.i); });
-  c.shunts.forEach(function (sh) { bump(sh.i); });
+  c.shunts.forEach(function (sh) { bump(sh.i); if (sh.gl < 0 && sh.bl) bump(sh.i); });
   (c.dcInj || []).forEach(function (t) { bump(t.bus); });
 
   // Create one bus block per bus; track a running tap cursor for wiring.
@@ -558,8 +964,8 @@ function caseToCircuit(c) {
     wires.push({ a: [id, 0], b: [gid, 0] });                    // neutral -> ground
     if (!gaveDynWarning) {
       warnings.push('Generator dynamics (inertia H, governor droop) are generic ' +
-        'placeholders: a RAW file has no dynamic data. Set per-machine values (or ' +
-        'import a DYR) before trusting EMT transient results.');
+        'placeholders: ' + (c.source === 'matpower' ? 'a MATPOWER case' : 'a RAW file') +
+        ' has no dynamic data. Set per-machine values before trusting EMT transient results.');
       gaveDynWarning = true;
     }
   });
@@ -583,7 +989,7 @@ function caseToCircuit(c) {
       var fp = frac(ld.yp, ld.ip, ld.pl, pTot);
       var fq = frac(ld.yq, ld.iq, ld.ql, qTot);
       blocks.push({ id: id, type: 'zip', x: bi.x + 260, y: y, rot: 0,
-        params: { P: pTot * 1000, Q: qTot * 1000, V0: (bus.baseKV || 1) * 1000,
+        params: { P: pTot * 1000, Q: qTot * 1000, V0: (ld.v0 || 1) * (bus.baseKV || 1) * 1000,
           az: fp[0], ai: fp[1], ap: fp[2], bz: fq[0], bi: fq[1], bp: fq[2] } });
     } else {
       blocks.push({ id: id, type: 'pq', x: bi.x + 260, y: y, rot: 0,
@@ -621,8 +1027,25 @@ function caseToCircuit(c) {
   // Y = S_va / V_LL^2 (because 3*Vph^2*Y = V_LL^2*Y). A pure susceptance becomes
   // a cap (BL>0) or an inductor (BL<0); with a conductance too it becomes a
   // PARALLEL RLC, since a shunt G + jB is an admittance sum, not a series branch.
+  // A NEGATIVE conductance (network equivalents carry them) supplies power, and
+  // rlcp has no way to say that: its R <= 0 means "absent". It becomes a zip load
+  // of negative constant-impedance power instead. The power flow takes a zip at
+  // its nominal P, so the nominal point is the file's own bus voltage, not 1 pu.
+  var negG = 0;
   c.shunts.forEach(function (sh, idx) {
     var bi = busOf(sh.i); if (!bi) return;
+    if (sh.gl < 0) {
+      var nb = busRec(sh.i), vm = nb.vm > 0 ? nb.vm : 1, zid = newId(), zy = bi.y + 160 + (idx % 3) * 90;
+      blocks.push({ id: zid, type: 'zip', x: bi.x + 420, y: zy, rot: 0,
+        params: { P: sh.gl * vm * vm * 1000, Q: 0, V0: vm * (nb.baseKV || 1) * 1000,
+          az: 1, ai: 0, ap: 0, bz: 1, bi: 0, bp: 0 } });
+      var zg = addGnd(bi.x + 520, zy + 4);
+      wires.push({ a: [zid, 0], b: [bi.blockId, takeTap(sh.i)] });
+      wires.push({ a: [zid, 1], b: [zg, 0] });
+      negG++;
+      if (!sh.bl) return;
+      sh = { i: sh.i, gl: 0, bl: sh.bl };
+    }
     var vLL = (busRec(sh.i).baseKV || 1) * 1000;
     var B = Math.abs(sh.bl) * 1e6 / (vLL * vLL);
     var G = Math.abs(sh.gl) * 1e6 / (vLL * vLL);
@@ -644,6 +1067,11 @@ function caseToCircuit(c) {
     wires.push({ a: [id, 0], b: [bi.blockId, takeTap(sh.i)] });
     wires.push({ a: [id, 1], b: [gid, 0] });
   });
+
+  if (negG) {
+    warnings.push(negG + ' shunt(s) have a negative conductance (an equivalent that supplies power); ' +
+      'imported as negative constant-impedance loads. A transient run with one may be unstable.');
+  }
 
   // --- Branches -> line (R Ω, L mH, C µF on the from-bus base) ---
   // Line-end shunts (GI/BI at from, GJ/BJ at to): the line block models the pi
@@ -916,31 +1344,40 @@ function caseToCircuit(c) {
 }
 
 // Dispatcher: sniff the format and route. Returns { circuit, warnings, meta }
-// on success or { err } on failure. Only PSS/E RAW is handled today.
-function importCase(text, filename) {
+// on success or { err } on failure. opts.f0 (Hz) applies to formats that do not
+// state a frequency (MATPOWER); a RAW file's own value always wins.
+function importCase(text, filename, opts) {
   var name = (filename || '').toLowerCase();
   var head = String(text).slice(0, 4000);
+  if (opts && opts.f0 !== undefined && opts.f0 !== null && !(+opts.f0 >= 1 && +opts.f0 <= 1000)) {
+    return { err: 'The system frequency must be a number of hertz, for example 50 or 60.' };
+  }
   var looksRaw = /\.raw$/.test(name) ||
     /END OF SYSTEM-WIDE DATA|BEGIN BUS DATA|PSS.*E-3[0-9]/i.test(head);
-  if (!looksRaw) {
-    return { err: 'Unrecognized file format. Only PSS/E RAW (.raw) import is supported.' };
+  var looksMp = !looksRaw && (/\.m$/.test(name) || isMatpowerText(text));
+  if (!looksRaw && !looksMp) {
+    return { err: 'Unrecognized file format. PSS/E RAW (.raw) and MATPOWER case (.m) files are supported.' };
   }
-  var model = parsePsseRaw(text);
+  var model = looksMp ? parseMatpower(text, opts) : parsePsseRaw(text);
   if (model.err) return { err: model.err };
   var out = caseToCircuit(model);
   return {
     circuit: out.circuit,
     warnings: out.warnings,
-    meta: { format: 'PSS/E RAW', rev: model.rev, sbase: model.sbase, f0: model.f0,
+    meta: { format: looksMp ? 'MATPOWER' : 'PSS/E RAW', rev: model.rev, sbase: model.sbase, f0: model.f0,
       buses: model.buses.length, gens: model.gens.length, loads: model.loads.length,
       branches: model.branches.length, xfmrs: model.xfmrs.length,
       xfmrs3w: (model.xfmrs3w || []).length, shunts: model.shunts.length }
   };
 }
 
+function isMatpowerText(text) {
+  return /^[ \t]*[A-Za-z]\w*\.(baseMVA|bus|branch)[ \t]*=/m.test(String(text));
+}
+
 // Node/CommonJS export for api/core.js test harnesses that require() this file
 // directly. In the browser bundle and the vm sandbox this is a no-op (module is
 // undefined), and the functions are plain globals.
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { parsePsseRaw: parsePsseRaw, caseToCircuit: caseToCircuit, importCase: importCase };
+  module.exports = { parsePsseRaw: parsePsseRaw, parseMatpower: parseMatpower, caseToCircuit: caseToCircuit, importCase: importCase };
 }

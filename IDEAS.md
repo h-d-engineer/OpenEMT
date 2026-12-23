@@ -323,7 +323,8 @@ primitive, subtransient syncgen).
         HVDC this is inside a single island, so it does not break the balance,
         only the distribution.
 
-- **Other vendor importers.** The `importCase` dispatcher is the seam:
+- **Other vendor importers.** The `importCase` dispatcher is the seam (MATPOWER `.m`
+  DONE 2026-12-22):
   PowerWorld `.aux`, OpenDSS `.dss`, PowerFactory only via a user-produced
   CIM/XML export (no safe native-format read path).
 - **Network-reduction module (low priority, not needed for the main

@@ -121,13 +121,14 @@ program.command('examples')
 
 // ---- import ----
 program.command('import')
-  .description('Import a PSS/E RAW case (.raw, revisions 30-36) and convert it to an OpenEMT circuit. Generators become synchronous machines with generic placeholder dynamics.')
-  .argument('<file>', 'PSS/E .raw file')
+  .description('Import a PSS/E RAW case (.raw, revisions 30-36) or a MATPOWER case (.m, format version 2) and convert it to an OpenEMT circuit. Generators become synchronous machines with generic placeholder dynamics.')
+  .argument('<file>', 'PSS/E .raw or MATPOWER .m file')
+  .option('--freq <hz>', 'System frequency for a MATPOWER case, which does not state one (default 60).')
   .option('--out <file>', 'Write the converted circuit JSON to this path (so pf/run can use it).')
   .option('--json', 'Emit machine-readable JSON (conversion metadata + warnings).')
   .action((file, opts) => {
     const em = new OpenEMT();
-    const r = em.importCase(path.resolve(file));
+    const r = em.importCase(path.resolve(file), opts.freq !== undefined ? { f0: opts.freq } : undefined);
     if (r && r.err) fail(r.err);
     if (opts.out) {
       fs.writeFileSync(path.resolve(opts.out), JSON.stringify(em.getCircuit(), null, 1));

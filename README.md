@@ -289,7 +289,7 @@ SPEC.md sections 5 and 7.
 
 The solver core is exposed as an MCP server (`api/mcp-server.js`) with 17
 tools, so an agent (Claude Code, Claude Desktop, Cursor, others) can enumerate
-the block catalog, build a circuit, import a PSS/E case, run power flow and
+the block catalog, build a circuit, import a PSS/E or MATPOWER case, run power flow and
 time-domain simulations, and query results by block ID over the Model Context
 Protocol. Two design rules make it usable rather than decorative: the tool
 schemas are **generated from `DEFS`**, so the parameter space an agent sees is
@@ -323,7 +323,7 @@ Prerequisites, exact snippets per client, and troubleshooting are in
 src/blocks.js       block catalog + companion models       <- add new blocks here
 src/solver.js       union-find, LU, time loop, events,
                     power flow + machine init              <- numerics
-src/import.js       PSS/E RAW importer (DOM-free)
+src/import.js       PSS/E RAW and MATPOWER importers (DOM-free)
 src/ui.js           canvas, wiring, plots, demo            <- browser frontend
 src/dock.js         docked layout: tabs, case tree, messages
 src/shell.html      page shell + styles
@@ -602,7 +602,7 @@ controller, surge arrester); and the aggregation current-scaling coupler for
 N-replica studies.
 
 A positive-sequence **power flow** (Newton-Raphson with a Gauss-Seidel
-fallback, generator reactive limits, PSS/E RAW import) solves the steady-state
+fallback, generator reactive limits, PSS/E RAW and MATPOWER import) solves the steady-state
 operating point, annotates bus voltages on the canvas, and initializes
 time-domain runs so they start flat instead of swinging in from a cold start.
 The browser build runs the solver in a Web Worker with streaming plots, so run

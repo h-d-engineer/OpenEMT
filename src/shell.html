@@ -643,8 +643,8 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
     <button id="loadbtn" class="filemore" onclick="document.getElementById('loadfile').click()">Load</button>
     <input type="file" id="loadfile" accept=".json,application/json" style="display:none"
       onchange="if(this.files[0])loadCircuit(this.files[0]);this.value=''">
-    <button id="importbtn" class="filemore" onclick="document.getElementById('importfile').click()" title="Import a PSS/E RAW case (.raw) and convert it to an OpenEMT circuit. Generators become synchronous machines with generic placeholder dynamics.">Import</button>
-    <input type="file" id="importfile" accept=".raw,.RAW" style="display:none"
+    <button id="importbtn" class="filemore" onclick="document.getElementById('importfile').click()" title="Import a PSS/E RAW case (.raw) or a MATPOWER case (.m) and convert it to an OpenEMT circuit. Generators become synchronous machines with generic placeholder dynamics.">Import</button>
+    <input type="file" id="importfile" accept=".raw,.RAW,.m,.M" style="display:none"
       onchange="if(this.files[0])importCircuit(this.files[0]);this.value=''">
   </div>
   <div class="tcl tcl-sim"><span class="tcl-l">Sim</span>
@@ -796,6 +796,14 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
   <div class="layoutdlg-btns">
     <button onclick="closeLayoutDialog()">Cancel</button>
     <button class="primary" onclick="applyLayout()">Apply</button>
+  </div>
+</div>
+<div id="freqdlg" class="layoutdialog" role="dialog" aria-label="System frequency" style="display:none">
+  <p>A MATPOWER case does not state its system frequency.<br>Which one does this system run at?</p>
+  <div class="layoutdlg-btns">
+    <button onclick="answerImportFreq(0)">Cancel</button>
+    <button onclick="answerImportFreq(50)">50 Hz</button>
+    <button class="primary" onclick="answerImportFreq(60)">60 Hz</button>
   </div>
 </div>
 <div class="hint foot" style="margin-top:6px">Breakers switch by conductance change with LU refactorization at events; opening clears at the first current zero after t open, per pole. 3-ph mode solves balanced uncoupled phases with 120° shifted sources. See SPEC.md for the physics and roadmap.</div>

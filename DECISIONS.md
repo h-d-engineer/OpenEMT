@@ -4591,3 +4591,29 @@ A saved choice still wins, and `?skin=openemt` opens the previous look. This sup
 bare stylesheet, no `data-skin` attribute) from `SKIN_DEFAULT` (what a visitor with no saved
 choice gets); one constant used to mean both. Known cost: Classic EMT is light-only, so a
 visitor in dark mode gets a light page until they switch.
+
+## 2026-12-22: MATPOWER import, sharing the PSS/E conversion
+
+`.m` cases (format version 2) are read by a small interpreter for literal data and column
+scaling, never by evaluating code. Any other statement is refused and quoted: skipping a
+unit conversion would import cleanly and be wrong by a factor of a thousand. The output is
+the same normalized model the RAW parser builds, so `caseToCircuit()` is shared.
+
+- **Winding 1 goes on the to bus.** MATPOWER puts the tap at the from bus and the impedance
+  on the to side; `xfmr3` keeps leakage on winding 1. This way round the conversion is exact.
+- **Loads become constant-impedance `zip` blocks**, not `pq`. The power flow takes a zip at
+  its nominal P and Q, so it still solves the constant-power case, while the transient gets a
+  load that conducts. With `pq` loads the 14-bus and 39-bus cases blew up within 0.3 s; with
+  this they hold the power-flow voltages within 0.05 %.
+- **The frequency is asked for, not guessed**, in the browser; scripts get 60 Hz with a warning.
+- **An MVA base below a machine's own output is replaced** by output / 0.9, because the
+  placeholder reactance on such a base puts the machine past its stability limit.
+
+Checked against an independent Newton solve of 17 cases from 4 to 2383 buses, with reactive
+limits off and small phase shifters zeroed in the reference (they are not modeled): 16 agree
+within 1e-10 pu, and the 145-bus case within 1e-4 pu (next item).
+
+**Shared-code fix.** A negative shunt conductance was imported by its absolute value, turning
+a source into a load of the same size. That affected PSS/E imports as well. It is now a
+negative constant-impedance load at the file's stored voltage, which is what limits the
+145-bus agreement: the file stores rounded voltages.

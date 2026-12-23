@@ -58,3 +58,13 @@ were running. This case asserts the corrected `MBASE`/`Ra`/`Ld` against
 hand-computed values, that both the out-of-service generator and the
 out-of-service branch are dropped, and that the case power-flows. Keep
 `psse_3bus.raw` free of `@!` lines: it is what guards the positional fallback.
+
+[`matpower_7bus.m`](matpower_7bus.m) (added 2026-12-22) is a hand-written MATPOWER
+case, not derived from any distributed one. Its rows cover an off-nominal tap,
+transformer and negative line charging, a 30 degree shift, a line between two base
+voltages, a generator on a PQ bus, a dispatchable load, a negative shunt conductance,
+out-of-service and isolated elements, and the comment, quoting and continuation forms
+the reader must survive. The expected voltages in `api/test_api.js` come from a
+separate Python Newton solve of the raw tables, not from OpenEMT, so any edit here
+needs them solved again independently. Do not commit distributed MATPOWER case files:
+their terms vary by file.

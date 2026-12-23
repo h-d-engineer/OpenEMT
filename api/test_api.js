@@ -332,6 +332,65 @@ function approxPct(sim, exp) { return Math.abs(sim - exp) / Math.abs(exp) * 100;
   check('rev36 PF converged', pf.converged && !pf.err, pf.err || ('iters=' + pf.iters));
 }
 
+// ---- MATPOWER import (tests/fixtures/matpower_7bus.m) ----------------------
+// Hand-written case. The expected voltages were NOT produced by OpenEMT: they
+// come from a separate Python Newton solve of the raw tables, whose admittance
+// matrix was cross-checked against PYPOWER's makeYbus. They cover, at once: a tap
+// (and which side the leakage sits on), transformer and negative line charging, a
+// 30 degree shift, a line between two base voltages, a fixed-Q generator on a PQ
+// bus, a dispatchable load, and a negative shunt conductance.
+{
+  const file = path.resolve(__dirname, '..', 'tests', 'fixtures', 'matpower_7bus.m');
+  const REF = { 'Slack; main': [1.04, 0], "It's bus 20": [1.02, -1.68955338], 'Load': [0.99863752, -3.62390155],
+    'Load (40)': [1.04043451, -4.17319066], 'Feeder % five': [1.05259879, -3.33143885], 'Gen 60': [1.01, -31.74202131] };
+  const em = new OpenEMT();
+  const r = em.importCase(file, { f0: 60 });
+  check('MATPOWER import', !r.err, r.err);
+  const m = r.meta || {};
+  check('MATPOWER counts (isolated bus, dead branches and dead unit dropped)',
+    m.format === 'MATPOWER' && m.buses === 6 && m.gens === 4 && m.branches === 4 && m.xfmrs === 3, JSON.stringify(m));
+  const worst = pf => (pf.busBlocks || []).reduce((w, b) => REF[b.name]
+    ? Math.max(w, Math.abs(b.Vpu - REF[b.name][0]), Math.abs(b.ang - REF[b.name][1])) : Infinity, pf.converged ? 0 : Infinity);
+  let pf = em.runPowerFlow();
+  check('MATPOWER power flow matches the independent solution (V and angle, 1e-6)',
+    pf.busBlocks.length === 6 && worst(pf) < 1e-6, 'worst=' + worst(pf));
+  const sim = em.runSimulation({ Tms: 200, dtUs: 50 });
+  const drift = sim.err ? Infinity : pf.busBlocks.reduce((w, b) => {
+    const y = em.query(b.id, 'Vrms').series[0];
+    return Math.max(w, Math.abs(y[y.length - 1] * Math.sqrt(3) / b.Vmag - 1));
+  }, 0);
+  check('MATPOWER transient run holds the power-flow voltages (1%)', drift < 0.01, sim.err || ('drift=' + drift));
+
+  // Frequency is not in the file: the caller's value wins, 60 Hz is assumed aloud.
+  const e50 = new OpenEMT(); const r50 = e50.importCase(file, { f0: 50 }); pf = e50.runPowerFlow();
+  const L = e => e.getCircuit().blocks.find(b => b.type === 'line').params.L;
+  check('MATPOWER at 50 Hz: L scales by 60/50, per-unit answer unchanged',
+    Math.abs(L(e50) / L(em) - 1.2) < 1e-9 && worst(pf) < 1e-6 && !r50.warnings.some(w => /frequency/.test(w)));
+  check('MATPOWER without a frequency warns that 60 Hz was assumed',
+    new OpenEMT().importCase(file).warnings.some(w => /60 Hz was assumed/.test(w)));
+  check('MATPOWER rejects a nonsense frequency', !!new OpenEMT().importCase(file, { f0: 'abc' }).err);
+
+  // Unit conversions written as MATLAB code must be applied; anything else must be
+  // refused by name, never skipped.
+  const mk = (z, load, tail) => 'function mpc = t\nmpc.version = \'2\';\nmpc.baseMVA = 10;\nmpc.bus = [1 3 0 0 0 0 1 1 0 12.66 1 1.1 .9; 2 1 ' +
+    load + ' 0 0 1 1 0 12.66 1 1.1 .9];\nmpc.gen = [1 0 0 10 -10 1 10 1 10 0];\nmpc.branch = [1 2 ' + z + ' 0 0 0 0 0 0 1 -360 360];\n' + (tail || '');
+  const CONV = '[PQ, PV, REF, NONE, BUS_I, BUS_TYPE, PD, QD, ...\n  GS] = idx_bus;\nVbase = mpc.bus(1, BASE_KV) * 1e3; % volts\nSbase = mpc.baseMVA * 1e6;\n' +
+    'mpc.branch(:, [BR_R BR_X]) = mpc.branch(:, [BR_R BR_X]) / (Vbase^2 / Sbase);\nmpc.bus(:, [PD, QD]) = mpc.bus(:, [PD, QD]) / 1e3;\n';
+  const v2 = text => { const e = new OpenEMT(); const q = e.importCase(text, { f0: 60 }); return q.err ? q.err : e.runPowerFlow().busBlocks[1].Vpu; };
+  const zb = 12.66 * 12.66 / 10;
+  const inPu = v2(mk((0.5 / zb) + ' ' + (0.4 / zb), '2 1')), inOhm = v2(mk('0.5 0.4', '2000 1000', CONV));
+  check('MATPOWER ohm and kW conversions are applied', inPu < 0.999 && Math.abs(inPu - inOhm) < 1e-12, inPu + ' vs ' + inOhm);
+  for (const [what, tail] of [['a row edit', 'mpc.bus(2, PD) = 5;'], ['a loop', 'for k = 1:2\nend'],
+    ['an offset', 'mpc.bus(:, PD) = mpc.bus(:, PD) * 2 + 1;'], ['a function call', 'mpc = scale_load(2, mpc);'],
+    ['a computed table', 'mpc.gen = [mpc.gen; 2 0 0 1 -1 1 10 1 1 0];'], ['a transposed table', "mpc.branch = [1 2]';"]]) {
+    const e = v2(mk('0.1 0.1', '2 1', tail));
+    check('MATPOWER refuses ' + what + ' and quotes it',
+      typeof e === 'string' && /Unsupported MATLAB/.test(e) && e.includes(tail.slice(0, 7)), e);
+  }
+  check('MATPOWER refuses a version 1 case',
+    /version 1/.test(v2('function [baseMVA, bus, gen, branch] = old\nbaseMVA = 100;\nmpc.bus = [1];\n')));
+}
+
 // ---- import error paths: bad format, legacy revision refused ----
 {
   const em = new OpenEMT();

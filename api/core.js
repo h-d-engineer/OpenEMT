@@ -406,19 +406,20 @@ class OpenEMT {
     return Object.keys(out).length ? out : null;
   }
 
-  // Import an external case file (currently PSS/E RAW) and load it as the live
-  // circuit. `input` is a .raw file path or the raw text itself. Reuses the same
+  // Import an external case file (PSS/E RAW, or a MATPOWER case .m) and load it as the
+  // live circuit. `input` is a file path or the file's text. opts.f0 is the system
+  // frequency in Hz for a MATPOWER case, which does not state one (default 60). Reuses the same
   // validate/backfill path as loadCircuit (no second loader). Returns the import
   // metadata plus a warnings array (generic-dynamics, unverified-revision, ...),
   // or { err } on a parse/format failure with the current circuit left untouched.
-  importCase(input) {
+  importCase(input, opts) {
     let text = input, name = '';
-    if (typeof input === 'string' && (/\.(raw|RAW)$/.test(input) || fs.existsSync(input))) {
+    if (typeof input === 'string' && ((!/\n/.test(input) && /\.(raw|m)$/i.test(input)) || fs.existsSync(input))) {
       name = input; text = fs.readFileSync(input, 'utf8');
     } else if (typeof input !== 'string') {
-      return { err: 'importCase: expected a .raw file path or raw text.' };
+      return { err: 'importCase: expected the path or the text of a .raw or .m case file.' };
     }
-    const res = this._importCase(text, name);
+    const res = this._importCase(text, name, opts);
     if (res.err) return { err: res.err };
     const lr = this.loadCircuit(res.circuit);
     if (lr.err) return { err: lr.err };

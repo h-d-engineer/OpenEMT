@@ -140,7 +140,8 @@ code from any of the projects below is included in this repository.
   a 100 MVA base; governor/AVR settings are this project's engineering
   estimates, as noted in the table row.
 - `ieee39bus.json`: topology, branch data, and dispatch from
-  [MATPOWER](https://matpower.org)'s `case39.m` (MATPOWER is BSD-licensed; the
+  [MATPOWER](https://matpower.org)'s `case39.m` (MATPOWER's BSD licence covers its
+  code, not its case files; the network data is factual engineering data, and the
   underlying New England 39-bus dataset traces to T. Athay, R. Podmore, and
   S. Virmani, "A Practical Method for the Direct Analysis of Transient
   Stability," 1979, and M. A. Pai, *Energy Function Analysis for Power System

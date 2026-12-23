@@ -77,12 +77,13 @@ const TOOLS = [
   },
   {
     name: 'import_case',
-    description: 'Import an external power-system case (currently PSS/E RAW, revisions 30-36) and load it as the current circuit, replacing any current circuit. Buses/loads/generators/branches/2-winding transformers/fixed shunts are converted to OpenEMT blocks; generators become synchronous machines with GENERIC placeholder dynamics (a RAW file carries no dynamic data). Returns block/wire counts, conversion metadata, and a warnings array. Three-winding transformers, switched shunts, and DYR data are not imported.',
+    description: 'Import an external power-system case (PSS/E RAW revisions 30-36, or a MATPOWER case .m, format version 2) and load it as the current circuit, replacing any current circuit. Buses/loads/generators/branches/2-winding transformers/fixed shunts are converted to OpenEMT blocks; generators become synchronous machines with GENERIC placeholder dynamics (neither format carries dynamic data). Returns block/wire counts, conversion metadata, and a warnings array. Three-winding transformers, switched shunts, and DYR data are not imported.',
     inputSchema: {
       type: 'object',
       properties: {
-        file: { type: 'string', description: 'Path to a PSS/E .raw file.' },
-        text: { type: 'string', description: 'Raw .raw file contents (alternative to file).' },
+        file: { type: 'string', description: 'Path to a PSS/E .raw or MATPOWER .m file.' },
+        text: { type: 'string', description: 'The case file contents (alternative to file).' },
+        f0: { type: 'number', description: 'System frequency in Hz for a MATPOWER case, which does not state one (default 60). Ignored for PSS/E RAW, which does.' },
       },
     },
   },
@@ -271,8 +272,8 @@ async function handleCall(req) {
         break;
       }
       case 'import_case': {
-        if (!a.file && !a.text) { r = err('Provide either "file" (path to a .raw) or "text" (raw contents).'); break; }
-        const ir = em.importCase(a.file || a.text);
+        if (!a.file && !a.text) { r = err('Provide either "file" (path to a .raw or .m case) or "text" (its contents).'); break; }
+        const ir = em.importCase(a.file || a.text, { f0: a.f0 });
         if (ir && ir.err) r = err(ir.err); else r = ok(ir);
         break;
       }

@@ -38,7 +38,7 @@ override them.
 | `openemt pf <file>` | Solve the power flow and print each bus's voltage in volts, per unit and degrees. |
 | `openemt run <file>` | Run a time-domain simulation and print a summary. |
 | `openemt query <file> --block <id> --signal <s>` | Run, then print one signal of one block, addressed by block ID. Signals: `V`, `Vrms`, `I`, `Irms`, `P`, `Q`. |
-| `openemt import <file.raw>` | Convert a PSS/E RAW case (revisions 30 to 36) to an OpenEMT circuit. |
+| `openemt import <file>` | Convert a PSS/E RAW case (`.raw`, revisions 30 to 36) or a MATPOWER case (`.m`, format version 2) to an OpenEMT circuit. `--out <file.json>` saves it. MATPOWER files do not state a frequency: give `--freq 50` for a 50 Hz system. |
 | `openemt study <file>` | Run a multi-case study with assertions and report pass or fail margins. |
 | `openemt coord <file>` | Protection coordination: time-current curves and selectivity margins. |
 | `openemt avail <file>` | Availability of a redundancy model, weighted by EMT-verified transfer success. |

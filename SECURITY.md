@@ -27,7 +27,7 @@ because the surfaces they need do not exist.
 The realistic concerns are:
 
 - **Untrusted circuit files.** Loading a `.json` circuit or importing a `.raw`
-  case from someone else runs that data through the parsers in `src/import.js`
+  or `.m` case from someone else runs that data through the parsers in `src/import.js`
   and the loader. A crash or a hang there is a bug worth reporting. Treat case
   files from strangers with the same caution as any other untrusted input.
 - **The headless API and MCP server** (`api/`) run under Node with filesystem

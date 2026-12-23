@@ -45,7 +45,7 @@ Below it the toolbar is grouped:
 |---|---|
 | **Blocks** | **Library**: show or hide the block drawer. |
 | **Edit** | **Undo**, **Redo**, **Delete** (the selection), **Clear** (the whole canvas), **Layout** (automatic arrangement; Ctrl+Z undoes it), **Wide** (use the full screen width), **Params** and **Science** (show or hide the two side panels). |
-| **File** | **Save**, **Examples…** (the shipped cases, built into the file), **Link** (copy a shareable link to the current example), **Load**, **Import** (a PSS/E RAW case). |
+| **File** | **Save**, **Examples…** (the shipped cases, built into the file), **Link** (copy a shareable link to the current example), **Load**, **Import** (a PSS/E RAW or MATPOWER case). |
 | **Sim** | **Phases** (1-ph or 3-ph), **V** (the PH or LL voltage convention), **Duration** in ms, and the **⚙** popover (numerics, and the skin under Appearance). |
 | **Run** | **Power flow**, **Init from PF**, **Run**, **Stop**. |
 
@@ -260,13 +260,33 @@ left to the browser, which cannot see inside the canvas.
   [Sources](blocks-sources.md#batt-battery)).
 - **Examples…** loads a shipped case. Nothing is downloaded: they are built into
   the file.
-- **Import** reads a PSS/E RAW case (revisions 30 to 36) and converts it.
+- **Import** reads a PSS/E RAW case (revisions 30 to 36) or a MATPOWER case
+  (`.m`, [see below](#importing-a-matpower-case)) and converts it.
   Generators become synchronous machines with generic placeholder inertia and
-  droop (the status line says so), and loads become constant-power `pq` blocks.
+  droop (the status line says so), and PSS/E loads become constant-power `pq` blocks.
   That is right for a load flow; for a transient run, see what
   [ieee_harmonics_14bus](example-ieee_harmonics_14bus.md) had to change.
 - **Link** copies a shareable URL to the current example. An arbitrary circuit
   does not fit in a URL, so for your own circuits use Save.
+
+### Importing a MATPOWER case
+
+The file does not state a system frequency, so the app asks for 50 or 60 Hz.
+
+- **What comes in:** buses, loads, shunts, lines, transformers with their taps,
+  generators, and dispatchable loads. Costs and other optimization data are ignored.
+- **Loads** are constant power in the power flow, as in MATPOWER, and constant
+  impedance in a transient run.
+- **Generator dynamics and winding connections are not in the file.** Machines get
+  placeholder values and transformers are wye-wye, except those with a shift near
+  30 degrees. Set the real values before trusting a transient or an unbalanced fault.
+- **Phase shifters** other than about 30 degrees are imported without their angle.
+- **Reactive limits are enforced** by OpenEMT's power flow. MATPOWER's `runpf`
+  ignores them unless told otherwise, so voltages can differ on a case where a
+  generator reaches its limit.
+- **Files that contain calculations:** unit conversions (ohms to per unit, kW to MW)
+  are applied. Any other MATLAB statement stops the import with a message that quotes
+  it, because skipping it could change the case without notice.
 
 ## Deep links (`?example=`)
 

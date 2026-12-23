@@ -4797,30 +4797,49 @@ function bootFromUrl() {
   if (on('run')) setTimeout(runEMTLive, 400);
 }
 
-// Import an external case file (currently PSS/E RAW), convert it to an OpenEMT
+// A MATPOWER case carries no system frequency, and every L and C in the
+// converted circuit depends on it, so ask before converting instead of guessing.
+let pendingImport = null;
+function answerImportFreq(f0) {
+  document.getElementById('freqdlg').style.display = 'none';
+  const p = pendingImport; pendingImport = null;
+  if (p && f0) finishImport(p.text, p.name, { f0 });
+}
+
+// Import an external case file (PSS/E RAW or MATPOWER), convert it to an OpenEMT
 // circuit via importCase() (src/import.js), commit it through applyCircuit(),
 // then auto-arrange it (imported circuits carry only a rough grid layout) and
 // surface any conversion warnings on the status line.
 function importCircuit(file) {
   const rd = new FileReader();
   rd.onload = () => {
-    const stat = document.getElementById('stat');
-    const res = importCase(rd.result, file.name);
-    if (res.err) { showError('Import failed: ' + res.err); return; }
-    const ap = applyCircuit(res.circuit, file.name);
-    if (ap.err) { showError('Import failed: ' + ap.err); return; }
-    // Imported circuits have only a coarse grid layout; tidy them like the user
-    // would with the Layout dialog, then frame the whole network.
-    try { doHierarchicalLayout('fit'); } catch (e) { fitView(); }
-    render();
-    const m = res.meta || {};
-    let msg = 'Imported ' + file.name + ' (' + (m.format || 'case') + ' v' + m.rev + '): ' +
-      m.buses + ' buses, ' + m.gens + ' gens, ' + m.branches + ' branches, ' + m.xfmrs + ' xfmrs.';
-    if (res.warnings && res.warnings.length) msg += ' ' + res.warnings.length + ' warning(s): ' + res.warnings[0];
-    stat.textContent = msg;
-    if (res.warnings) res.warnings.forEach(w => console.warn('[import]', w));
+    if (/\.m$/i.test(file.name) || (!/\.raw$/i.test(file.name) && isMatpowerText(rd.result))) {
+      pendingImport = { text: rd.result, name: file.name };
+      const dlg = document.getElementById('freqdlg');
+      dlg.style.display = 'block'; dlg.style.left = '120px'; dlg.style.top = '60px';
+      const go = dlg.querySelector('.primary'); if (go) go.focus();
+      return;
+    }
+    finishImport(rd.result, file.name);
   };
   rd.readAsText(file);
+}
+function finishImport(text, fileName, opts) {
+  const stat = document.getElementById('stat');
+  const res = importCase(text, fileName, opts);
+  if (res.err) { showError('Import failed: ' + res.err); return; }
+  const ap = applyCircuit(res.circuit, fileName);
+  if (ap.err) { showError('Import failed: ' + ap.err); return; }
+  // Imported circuits have only a coarse grid layout; tidy them like the user
+  // would with the Layout dialog, then frame the whole network.
+  try { doHierarchicalLayout('fit'); } catch (e) { fitView(); }
+  render();
+  const m = res.meta || {};
+  let msg = 'Imported ' + fileName + ' (' + (m.format || 'case') + ' v' + m.rev + '): ' +
+    m.buses + ' buses, ' + m.gens + ' gens, ' + m.branches + ' branches, ' + m.xfmrs + ' xfmrs.';
+  if (res.warnings && res.warnings.length) msg += ' ' + res.warnings.length + ' warning(s): ' + res.warnings[0];
+  stat.textContent = msg;
+  if (res.warnings) res.warnings.forEach(w => console.warn('[import]', w));
 }
 
 // ---- plots: customizable multi-plot signal viewer (SPEC §3) ----

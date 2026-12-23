@@ -39,7 +39,7 @@ case over many calls.
 | `list_blocks` | The block catalog with parameters and defaults (generated from the code). |
 | `list_examples`, `load_example` | The shipped examples. |
 | `load_circuit`, `get_circuit`, `reset_circuit` | Load a circuit JSON, read the current one back, start empty. |
-| `import_case` | Convert a PSS/E RAW case. |
+| `import_case` | Convert a PSS/E RAW or MATPOWER case. For MATPOWER, `f0` sets the system frequency (default 60 Hz). |
 | `set_vconv` | Choose the PH or LL voltage convention. |
 | `add_block`, `add_wire`, `remove_block` | Edit the circuit. |
 | `run_power_flow` | Solve the steady state. |
