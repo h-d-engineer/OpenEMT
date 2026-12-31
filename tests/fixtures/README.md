@@ -66,6 +66,13 @@ base, on a delta winding 1, with `NOMV1` different from the bus base under both 
 and CZ=2, and on a three-winding unit. The expected voltages are the two-bus closed
 form, worked in `api/test_api.js` without the importer.
 
+[`psse_records.raw`](psse_records.raw) (REV 36, added 2026-12-31) covers records that
+once came in wrong or not at all: a closed and an open bus tie, three-winding units with
+each winding out in turn, both magnetizing codes (`CM`) on a wye and a delta winding 1,
+distributed generation on a load, the sign of `YQ`, a machine regulating another bus,
+line-end shunts, an impedance correction table, and a bus split by open breakers. Each
+expected value is worked by hand in `api/test_api.js`.
+
 [`matpower_7bus.m`](matpower_7bus.m) (added 2026-12-22) is a hand-written MATPOWER
 case, not derived from any distributed one. Its rows cover an off-nominal tap,
 transformer and negative line charging, a 30 degree shift, a line between two base

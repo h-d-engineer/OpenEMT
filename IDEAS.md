@@ -206,9 +206,9 @@ primitive, subtransient syncgen).
   *Tier 3, detail dropped inside records that ARE imported:*
   - ~~Transformer magnetizing branch `MAG1`/`MAG2` (91 in corpus)~~ DONE
     2026-07-24: carried as a linear `Lm` shunt on `xfmr3`/`xfmr3w` (the
-    trapezoidal inductor companion; no saturation knee, MAG1 core-loss and
-    capacitive MAG2 dropped). Irrelevant to power flow, matters for
-    energization/inrush studies.
+    trapezoidal inductor companion; no saturation knee). Corrected 2026-12-31:
+    `CM` and the sign of MAG2 are now honored, and MAG1 loss and capacitive MAG2
+    become bus shunts.
   - Tap-changer control (`COD`/`RMA`/`RMI`/`NTP`/`TAB`): the off-nominal tap is
     applied, but no regulating behavior. Ties to the "Tap changers" idea above.
   - ~~**The delta is put on the WRONG WINDING, which is a factor-3 impedance
@@ -222,23 +222,18 @@ primitive, subtransient syncgen).
     two-winding path had been flipped while the three-winding path was correct.
     `ieee_harmonics_14bus` now matches its source case exactly, all 16 buses in
     magnitude and angle.
-  - **`xfmr3`'s magnetizing `Lm` is per-winding in the EMT companion but
-    node-basis in the power-flow stamp.** Found 2026-07-24 alongside the vector
-    group work. `makeXfmr3s` adds `Gm` across the primary WINDING port (through
-    the connection incidence row), while `buildYbus` adds `-1/(w*Lm)` straight
-    onto the primary node. For a wye primary those are the same thing; for a
-    DELTA primary they differ by 3, so a `Dy` unit with Lm > 0 is inconsistent
-    between the transient and the phasor solve. Nothing in the PSS/E corpus
-    combines a delta primary with a nonzero MAG2, so no scaling was guessed at.
-    Deciding it properly means picking one convention for the param and fixing
-    whichever side disagrees, plus a regression case built by hand.
+  - ~~`xfmr3`'s magnetizing `Lm` is per-winding in the EMT companion but
+    node-basis in the power-flow stamp~~ DONE: the stamp carries the winding factor
+    since 2026-07-25, and the importer scales `Lm` for a delta winding 1 since
+    2026-12-31.
+  - Still not modeled, in order of what they cost the 45-bus sample case: HVDC
+    converter reactive power and losses, FACTS devices, induction machines, impedance
+    correction tables, buses split by open substation breakers.
   - True phase-shifting transformers: an ARBITRARY shift angle is still not
     representable on `xfmr3`, which only has clock numbers; the +/-30 deg cases
     above are the ones a vector group can express at all.
-  - ~~Branch `GI/BI/GJ/BJ` line-end shunts (27 of 13,436, negligible)~~ DONE
-    2026-07-24: the net susceptance is folded into the line pi-C (split equally,
-    an approximation when the ends differ); shunt conductance and net inductive
-    susceptance are dropped (no per-end G or shunt-L on the line block). Warned.
+  - ~~Branch `GI/BI/GJ/BJ` line-end shunts~~ DONE 2026-07-24, exact since 2026-12-31:
+    each is a shunt at its own bus.
   - ~~Thermal ratings `RATE1-12`, line length, metered end~~ DONE 2026-07-24 as
     inert metadata on the line block (`RATE1..3`, `LEN`, `metre`), so the data is
     no longer silently lost. The loading/limit CHECK is still future: it needs

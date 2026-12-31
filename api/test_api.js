@@ -94,11 +94,12 @@ function approxPct(sim, exp) { return Math.abs(sim - exp) / Math.abs(exp) * 100;
   const blocks = em.getCircuit().blocks;
   const one = t => blocks.filter(b => b.type === t)[0];
 
-  // ZIP: PL/QL=50/20, IP/IQ=10/4, YP/YQ=5/2 -> totals 65 MW / 26 Mvar,
+  // ZIP: PL/QL=50/20, IP/IQ=10/4, YP/YQ=5/2 -> totals 65 MW / 22 Mvar
+  // (YQ is a susceptance, so +2 is capacitive and comes off the 24),
   // fractions Z=5/65, I=10/65, P=50/65.
   const zip = one('zip');
   check('ZIP load mapped to zip block', !!zip, 'missing');
-  check('ZIP totals P=65MW Q=26Mvar', zip && zip.params.P === 65000 && zip.params.Q === 26000,
+  check('ZIP totals P=65MW Q=22Mvar', zip && zip.params.P === 65000 && zip.params.Q === 22000,
     zip && (zip.params.P + '/' + zip.params.Q));
   check('ZIP fractions (Z/I/P = 5/10/50 of 65)',
     zip && approxPct(zip.params.az, 5 / 65) < 0.01 && approxPct(zip.params.ai, 10 / 65) < 0.01
@@ -257,6 +258,73 @@ function approxPct(sim, exp) { return Math.abs(sim - exp) / Math.abs(exp) * 100;
     ['TAP-3W', 'three-winding, winding 1 tap 0.9', exact(0.9, 1, 0.01, 0.2)],
   ].forEach(([bus, what, want]) => check('tap: ' + what + ' = ' + want.toFixed(5) + ' pu',
     Math.abs(bn[bus] - want) < 1e-7, bn[bus]));
+}
+
+// ---- Records once dropped or misread (tests/fixtures/psse_records.raw) ------
+// All found on 2026-12-31 by putting solved cases' stored voltages into the
+// imported network and reading off which buses did not balance.
+{
+  const em = new OpenEMT();
+  const r = em.importCase(path.resolve(__dirname, '..', 'tests', 'fixtures', 'psse_records.raw'));
+  check('import psse_records', !(r && r.err), JSON.stringify(r && r.err));
+  const c = em.getCircuit();
+  const byId = Object.fromEntries(c.blocks.map(b => [b.id, b]));
+  // Blocks of one type wired to a named bus.
+  const at = (bus, type) => c.wires.map(w => [byId[w.a[0]], byId[w.b[0]]])
+    .map(([a, b]) => (b.type === 'bus' && b.params.name === bus ? a : a.type === 'bus' && a.params.name === bus ? b : null))
+    .filter(b => b && b.type === type);
+  const near = (x, want) => approxPct(x, want) < 0.01;
+  const W = 2 * Math.PI * 60, ZB = 230 * 230 / 100;
+
+  const brk = c.blocks.filter(b => b.type === 'brk');
+  check('closed bus tie is one closed breaker, open one left out', brk.length === 1 && brk[0].params.init === 1,
+    JSON.stringify(brk.map(b => b.params)));
+
+  // CM=1 is on the system base whatever SBASE1-2 says, and negative B is inductive.
+  // CM=2 below states the same branch as 2 MW and |0.02 - j0.05| x 100/50 pu.
+  const Lm = bus => at(bus, 'xfmr3')[0].params.Lm, want = ZB / 0.05 / W * 1000;
+  check('CM=1 magnetizing Lm', near(Lm('R-MAG1'), want), Lm('R-MAG1') + ' want ' + want);
+  check('CM=2 states the same branch', near(Lm('R-MAG2'), want), Lm('R-MAG2'));
+  check('delta winding 1 carries 3x the Lm', near(Lm('R-MAGD'), 3 * want), Lm('R-MAGD'));
+  check('positive MAG2 is a capacitor, not an Lm', Lm('R-MAGC') === 0
+    && at('R-SLACK', 'cap').length === 1 && near(at('R-SLACK', 'cap')[0].params.C, 0.05 / ZB / W * 1e6), Lm('R-MAGC'));
+  // On the slack: two no-load losses of 2 MW, and the line's own GI/BI of 2 MW - 3 Mvar.
+  const sh = at('R-SLACK', 'rlcp').map(b => b.params);
+  check('no-load loss and line-end shunt land on the bus', sh.length === 3 && sh.every(p => near(p.R, 26450))
+    && sh.filter(p => p.L > 0 && near(p.L, 230e3 ** 2 / 3e6 / W * 1000)).length === 1, JSON.stringify(sh));
+  check('to-end shunt lands on the to bus', at('R-LOAD', 'cap').length === 1
+    && near(at('R-LOAD', 'cap')[0].params.C, 0.04 / ZB / W * 1e6), 'n=' + at('R-LOAD', 'cap').length);
+
+  // 40 - 10 (DGEN) + 10 x 0.95^2 MW and 30 - 4 + 8 x 0.95^2 Mvar, at the stored 0.95 pu.
+  const z = at('R-LOAD', 'zip')[0].params;
+  check('DGEN netted, YQ sign, ZIP restated at the stored voltage', near(z.P, 39025) && near(z.Q, 33220)
+    && near(z.V0, 0.95 * 230e3), JSON.stringify(z));
+  check('DGEN with DGENF=0 is ignored', at('R-TIED', 'pq').every(b => b.params.P >= 0),
+    JSON.stringify(at('R-TIED', 'pq').map(b => b.params)));
+
+  const g = at('R-GEN', 'syncgen')[0].params;
+  check('remote-regulating machine holds its stored terminal voltage', near(g.Vset, 1.013 * 13800), g.Vset);
+  const warned = x => (r.warnings || []).some(w => x.test(w));
+  check('warns: remote regulation, split bus, correction table', warned(/1 generator\(s\) regulate/)
+    && warned(/^Bus 10 is split/) && warned(/^1 transformer\(s\) use an impedance correction/), JSON.stringify(r.warnings));
+
+  // One winding out leaves the pair's own impedance: Z31, Z12, Z23 in turn.
+  const pf = em.runPowerFlow();
+  check('records case converges', pf.converged && !pf.err, pf.err || ('iters=' + pf.iters));
+  const bn = Object.fromEntries((pf.busBlocks || []).map(b => [b.name, b.Vpu]));
+  const far = (R, X) => { // 1.0 pu behind R + jX feeding 0.4 + j0.3
+    const b = 2 * (R * 0.4 + X * 0.3) - 1, k = (R * R + X * X) * 0.25;
+    return Math.sqrt((-b + Math.sqrt(b * b - 4 * k)) / 2);
+  };
+  [['R-W2OUT', 0.015, 0.25], ['R-W3OUT', 0.01, 0.2], ['R-W1OUT', 0.02, 0.3]].forEach(([b, R, X]) =>
+    check('three-winding ' + b + ' = ' + far(R, X).toFixed(5) + ' pu', Math.abs(bn[b] - far(R, X)) < 1e-7, bn[b]));
+  // A file may leave BASKV blank; every conversion then assumes 1 kV, and so must the bus.
+  const raw = fs.readFileSync(path.resolve(__dirname, '..', 'tests', 'fixtures', 'psse_3bus.raw'), 'utf8');
+  const nb = new OpenEMT();
+  nb.importCase(raw.replace(/^( +[123],'BUS-\d +', +)[\d.]+/gm, '$10.0000'));
+  const nbs = nb.runPowerFlow().busBlocks.find(b => b.name === 'BUS-1');
+  check('blank base kV still reads in per unit', Math.abs(nbs.Vpu - 1.03) < 1e-6, nbs.Vpu);
+  check('tied bus sits at the slack voltage', Math.abs(bn['R-TIED'] - 1) < 1e-3, bn['R-TIED']);
 }
 
 // The shipped IEC 60909 example is an import whose six transformers all sit off

@@ -7388,13 +7388,20 @@ function parsePsseRaw(text) {
 
   // --- Loads: I, ID, STAT, AREA, ZONE, PL, QL, IP, IQ, YP, YQ ---
   // PL/QL constant power, IP/IQ constant current, YP/YQ constant admittance,
-  // the latter two expressed as MW/Mvar drawn at 1.0 pu voltage (the ZIP split).
+  // the latter two expressed as MW/Mvar at 1.0 pu voltage (the ZIP split). YQ is
+  // the odd one out: PSS/E writes it as a susceptance, NEGATIVE for an inductive
+  // load, so it is flipped here to the drawn-from-the-bus sense of all the others.
+  // DGENP/DGENQ (REV 34+) is generation netted off the load while DGENF is 1. It
+  // has no fixed position across revisions, so it is only read by column name.
+  var lDP = col('LOAD', 'DGENP', -1), lDQ = col('LOAD', 'DGENQ', -1), lDF = col('LOAD', 'DGENF', -1);
   var loads = [];
   (sec['LOAD'] || []).forEach(function (l) {
     var f = _splitRecord(l);
     if (Math.round(_num(f[2])) !== 1) return; // out of service
-    loads.push({ i: Math.round(_num(f[0])), pl: _num(f[5]), ql: _num(f[6]),
-      ip: _num(f[7]), iq: _num(f[8]), yp: _num(f[9]), yq: _num(f[10]) });
+    var dg = Math.round(_num(f[lDF])) === 1;
+    loads.push({ i: Math.round(_num(f[0])),
+      pl: _num(f[5]) - (dg ? _num(f[lDP]) : 0), ql: _num(f[6]) - (dg ? _num(f[lDQ]) : 0),
+      ip: _num(f[7]), iq: _num(f[8]), yp: _num(f[9]), yq: -_num(f[10]) });
   });
 
   // --- Fixed shunts: I, ID, STATUS, GL, BL  (GL/BL in MW/Mvar at 1.0 pu V) ---
@@ -7441,18 +7448,31 @@ function parsePsseRaw(text) {
   var gMB = col('GENERATOR', 'MBASE', 8), gZR = col('GENERATOR', 'ZR', 9),
     gZX = col('GENERATOR', 'ZX', 10), gST = col('GENERATOR', 'STAT', 14),
     gPT = col('GENERATOR', 'PT', 16);
-  var gens = [];
+  // VS is the setpoint of bus IREG, not of the machine's own terminals, when
+  // IREG names another bus. There is no remote-regulation control here, so such a
+  // machine holds the terminal voltage the file stores: in a solved case that is
+  // exactly the voltage at which the remote bus sits where PSS/E put it.
+  var gens = [], remoteV = 0;
   (sec['GENERATOR'] || []).forEach(function (l) {
     var f = _splitRecord(l);
     if (Math.round(_num(f[gST])) !== 1) return; // out of service
     // QT/QB (the reactive band) stay POSITIONAL: they sit at 4/5, ahead of the
     // IREG/NREG insertion point, so the v34 shift that moved MBASE onward does
     // not reach them.
-    gens.push({ i: Math.round(_num(f[0])), pg: _num(f[2]), qg: _num(f[3]),
+    var gi = Math.round(_num(f[0])), ireg = Math.round(_num(f[7]));
+    var vs = _num(f[6]) || 1, own = busById[gi];
+    if (ireg && ireg !== gi && own && own.vm > 0) { vs = own.vm; remoteV++; }
+    gens.push({ i: gi, pg: _num(f[2]), qg: _num(f[3]),
       qt: _num(f[4]), qb: _num(f[5]),
-      vs: _num(f[6]) || 1, mbase: _num(f[gMB]) || sbase,
+      vs: vs, mbase: _num(f[gMB]) || sbase,
       zr: _num(f[gZR]), zx: _num(f[gZX]), pt: _num(f[gPT]) });
   });
+
+  if (remoteV > 0) {
+    warnings.push(remoteV + ' generator(s) regulate the voltage of another bus. That ' +
+      'control is not modeled: each holds its own terminals at the voltage stored in ' +
+      'the file, which matches a solved case at its own operating point only.');
+  }
 
   // --- Branches: I, J, CKT, R, X, B, NAME, RATE1..12, GI,BI,GJ,BJ, STAT, ... ---
   // STAT by name too: the positional 23 is 7(name)+12(rates)+4(GI..BJ), which is
@@ -7463,8 +7483,8 @@ function parsePsseRaw(text) {
   // on the system MVA base and each end's bus voltage base. Resolved by name from
   // the @! header; the positional fallbacks match the v34+ layout (NAME + 12
   // ratings precede GI,BI,GJ,BJ). REV 33 without a header would misplace these,
-  // but line-end shunts are rare (27 of 13,436 branches in the corpus) and the
-  // fold-into-C carry below warns when they are present.
+  // but line-end shunts are rare (27 of 13,436 branches in the corpus). Each is
+  // electrically a shunt at its own bus, so that is what it becomes.
   var brGI = col('BRANCH', 'GI', 19), brBI = col('BRANCH', 'BI', 20),
       brGJ = col('BRANCH', 'GJ', 21), brBJ = col('BRANCH', 'BJ', 22);
   // Ratings (MVA), metered end, and line length — inert metadata on the line
@@ -7474,16 +7494,26 @@ function parsePsseRaw(text) {
   var brR1 = col('BRANCH', 'RATE1', 7), brR2 = col('BRANCH', 'RATE2', 8),
       brR3 = col('BRANCH', 'RATE3', 9), brMET = col('BRANCH', 'MET', 24),
       brLEN = col('BRANCH', 'LEN', 25);
-  var branches = [];
+  var branches = [], endShN = 0;
   (sec['BRANCH'] || []).forEach(function (l) {
     var f = _splitRecord(l);
     if (Math.round(_num(f[brST])) !== 1) return;
-    branches.push({ i: Math.round(_num(f[0])), j: Math.round(_num(f[1])),
+    var ia = Math.round(_num(f[0])), ja = Math.round(_num(f[1]));
+    if (busById[ia] && busById[ja]) {
+      [[ia, _num(f[brGI]), _num(f[brBI])], [ja, _num(f[brGJ]), _num(f[brBJ])]].forEach(function (e) {
+        if (e[1] || e[2]) { shunts.push({ i: e[0], gl: e[1] * sbase, bl: e[2] * sbase }); endShN++; }
+      });
+    }
+    branches.push({ i: ia, j: ja,
       r: _num(f[3]), x: _num(f[4]), b: _num(f[5]),
-      gi: _num(f[brGI]), bi: _num(f[brBI]), gj: _num(f[brGJ]), bj: _num(f[brBJ]),
       rate1: _num(f[brR1]), rate2: _num(f[brR2]), rate3: _num(f[brR3]),
       metre: Math.round(_num(f[brMET])), len: _num(f[brLEN]) });
   });
+
+  if (endShN > 0) {
+    warnings.push(endShN + ' line-end shunt(s) (GI/BI/GJ/BJ) imported as shunts at their bus. ' +
+      'They do not switch with the line: remove both to take the line out.');
+  }
 
   // --- Transformers (multi-line records) ---
   // General line: I,J,K,CKT,CW,CZ,CM,MAG1,MAG2,NMETR,NAME,STAT,...
@@ -7495,7 +7525,20 @@ function parsePsseRaw(text) {
   // 3-winding (K!=0): 5 lines — impedance line carries all three winding PAIRS
   //   (R1-2,X1-2,SBASE1-2, R2-3,X2-3,SBASE2-3, R3-1,X3-1,SBASE3-1, ...) which
   //   the mapper converts to a star (T) equivalent.
-  var xfmrs = [], xfmrs3w = [];
+  // STAT on a 3-winding record is 1 (all in), 2 / 3 / 4 (only winding 2 / 3 / 1
+  // out) or 0. With one winding out the other two are an ordinary two-winding
+  // unit whose leakage is that winding PAIR's own measured impedance.
+  // MAG1/MAG2, the magnetizing admittance at bus I, depend on CM:
+  //   CM=1: G and B, pu on the SYSTEM base and bus I's voltage. B is a
+  //         susceptance, so an ordinary (inductive) branch is NEGATIVE.
+  //   CM=2: no-load loss in WATTS and the magnitude of the exciting current, pu
+  //         on SBASE1-2 and NOMV1.
+  // Both reduce to one form here: bmag (inductive positive, system base) for the
+  // transformer's Lm, and a bus shunt for what Lm cannot say (loss, capacitance).
+  var xfmrs = [], xfmrs3w = [], magN = 0, magLossN = 0, partN = 0, tabN = 0;
+  // Impedance correction table number on a winding line: it follows NTP, whose
+  // place moved with the 12 ratings (REV 34) and NODn (REV 35).
+  var tabAt = rev >= 35 ? 23 : rev >= 34 ? 22 : 13;
   // VECGRP (the winding-connection label) is the last quoted field on the
   // general line, after the four optional owner pairs. Resolve it by name from
   // the '@!' header when there is one; the positional fallback matches the
@@ -7517,7 +7560,25 @@ function parsePsseRaw(text) {
       windv1: _num(w1[0]) || 1, nomv1: _num(w1[1]), ang1: _num(w1[2]),
       windv2: _num(w2[0]) || 1, nomv2: _num(w2[1]), ang2: _num(w2[2]),
       vecgrp: (g[xVEC] || '').trim(),
-      mag1: _num(g[7]), mag2: _num(g[8]) }; // MAG1/MAG2: magnetizing G/B, pu on SBASE1-2, winding-1 base
+      bmag: 0 };
+    var on = K !== 0 ? stat >= 1 && stat <= 4 : stat === 1;
+    if (on && [w1, w2].concat(K !== 0 ? [_splitRecord(tl[k2 + 4] || '')] : [])
+      .some(function (w) { return Math.round(_num(w[tabAt])) !== 0; })) tabN++;
+    if (on && !(K !== 0 && stat === 4)) { // winding 1 out takes its magnetizing branch with it
+      var m1 = _num(g[7]), m2 = _num(g[8]), bus1 = busById[common.i];
+      if (Math.round(_num(g[6])) === 2) {
+        var s12 = _num(zl[2]) || sbase, kvI = (bus1 && bus1.baseKV) || 1;
+        var toSys = s12 / sbase * Math.pow(kvI / (common.nomv1 > 0 ? common.nomv1 : kvI), 2);
+        var gw = m1 / (s12 * 1e6);
+        m2 = -Math.sqrt(Math.max(0, m2 * m2 - gw * gw)) * toSys;
+        m1 = gw * toSys;
+      }
+      if (m2 < 0) { common.bmag = -m2; magN++; }
+      if (bus1 && (m1 || m2 > 0)) {
+        shunts.push({ i: common.i, gl: m1 * sbase, bl: m2 > 0 ? m2 * sbase : 0 });
+        magLossN++;
+      }
+    }
     if (K !== 0) {
       var w3 = _splitRecord(tl[k2 + 4] || '');
       if (stat === 1) {
@@ -7526,6 +7587,17 @@ function parsePsseRaw(text) {
           r23: _num(zl[3]), x23: _num(zl[4]), sb23: _num(zl[5]) || sbase,
           r31: _num(zl[6]), x31: _num(zl[7]), sb31: _num(zl[8]) || sbase,
           windv3: _num(w3[0]) || 1, nomv3: _num(w3[1]), ang3: _num(w3[2]) }));
+      } else if (on) {
+        var ends = [[common.i, w1], [common.j, w2], [K, w3]];
+        // [from winding, to winding, first field of that pair on the impedance line]
+        var pr = stat === 2 ? [0, 2, 6] : stat === 3 ? [0, 1, 0] : [1, 2, 3];
+        var ea = ends[pr[0]], eb = ends[pr[1]], vw = _vecWindings(common.vecgrp);
+        xfmrs.push({ i: ea[0], j: eb[0], cw: cw, cz: cz,
+          windv1: _num(ea[1][0]) || 1, nomv1: _num(ea[1][1]), ang1: _num(ea[1][2]),
+          windv2: _num(eb[1][0]) || 1, nomv2: _num(eb[1][1]), ang2: _num(eb[1][2]),
+          vecgrp: vw.length >= 3 ? vw[pr[0]] + vw[pr[1]] : '', bmag: common.bmag,
+          r: _num(zl[pr[2]]), x: _num(zl[pr[2] + 1]), sbase12: _num(zl[pr[2] + 2]) || sbase });
+        partN++;
       }
       k2 += 5;
     } else {
@@ -7535,6 +7607,53 @@ function parsePsseRaw(text) {
       }
       k2 += 4;
     }
+  }
+
+  if (partN > 0) {
+    warnings.push(partN + ' three-winding transformer(s) have one winding out of service; ' +
+      'imported as a two-winding unit between the two that remain.');
+  }
+  if (magN + magLossN > 0) {
+    warnings.push('Transformer magnetizing data imported: ' + magN + ' linear Lm branch(es) on ' +
+      'winding 1 (no saturation knee) and ' + magLossN + ' bus shunt(s) for no-load loss or ' +
+      'capacitive susceptance.');
+  }
+  if (tabN > 0) {
+    warnings.push(tabN + ' transformer(s) use an impedance correction table, which is not ' +
+      'applied: their leakage is the nominal value in the file.');
+  }
+
+  // --- System switching devices -> closed breakers --------------------------
+  // I, J, CKT, X, rating set (REV 34: ratings), STAT, ... A closed device ties two
+  // buses into one electrically, so dropping it does not lose a detail, it cuts
+  // the network there. Open ones carry nothing and are left out.
+  var sST = col('SYSTEM SWITCHING DEVICE', 'STAT', 5), ties = [];
+  (sec['SYSTEM SWITCHING DEVICE'] || []).forEach(function (l) {
+    var f = _splitRecord(l);
+    if (Math.round(_num(f[sST])) !== 1) return;
+    var a = Math.round(_num(f[0])), b = Math.abs(Math.round(_num(f[1])));
+    if (busById[a] && busById[b]) ties.push({ i: a, j: b });
+  });
+
+  // --- Substation (node-breaker) data: read only to notice a SPLIT bus -------
+  // Node lines are NI, NAME, I, STATUS[, VM, VA]; only the first substation block is
+  // announced by a BEGIN marker, so the later ones land in DONE. PSS/E stores node voltages for a
+  // bus whose sections are separated by open breakers. This importer keeps one
+  // node per bus, so it would rejoin them: a different network, worth saying.
+  var nodeV = {}, split = [];
+  Object.keys(sec).filter(function (n) { return /^(SUBSTATION|DONE)/.test(n); }).forEach(function (n) {
+    sec[n].forEach(function (l) {
+      var f = _splitRecord(l), b = Math.round(_num(f[2]));
+      if (f.length !== 6 || !busById[b] || !(_num(f[4]) > 0.1 && _num(f[4]) < 3)) return;
+      var key = f[4] + '/' + f[5];
+      if (nodeV[b] === undefined) nodeV[b] = key;
+      else if (nodeV[b] !== key && split.indexOf(b) < 0) split.push(b);
+    });
+  });
+  if (split.length) {
+    warnings.push('Bus ' + split.join(', ') + ' is split into separate sections by open ' +
+      'breakers in the substation data. Each bus is imported as a single node, which ' +
+      'rejoins them, so the power flow near there will not match the source case.');
   }
 
   // --- HVDC converters -> scheduled real-power injections -------------------
@@ -7670,7 +7789,6 @@ function parsePsseRaw(text) {
     ['FACTS DEVICE', 'FACTS device'],
     ['INDUCTION MACHINE', 'induction machine'],
     ['MULTI-SECTION LINE', 'multi-section line'],
-    ['SYSTEM SWITCHING DEVICE', 'node-breaker switching device'],
     ['GNE', 'generic network element']
   ];
   var skipped = [];
@@ -7687,7 +7805,7 @@ function parsePsseRaw(text) {
 
   return { sbase: sbase, rev: rev, f0: f0, buses: buses, loads: loads,
     shunts: shunts, gens: gens, branches: branches, xfmrs: xfmrs,
-    xfmrs3w: xfmrs3w, dcInj: dcInj, warnings: warnings };
+    xfmrs3w: xfmrs3w, ties: ties, dcInj: dcInj, warnings: warnings };
 }
 
 // ---- MATPOWER case files (.m, case format version 2) ----------------------
@@ -8032,9 +8150,9 @@ function parseMatpower(text, opts) {
       if (Math.abs(Math.abs(e.shift) - 30) < 5) shifted++;
       xfmrs.push({ i: e.t, j: e.f, cw: 1, cz: 1, r: e.r, x: e.x, sbase12: sbase,
         windv1: 1, nomv1: 0, ang1: 0, windv2: e.tap, nomv2: 0, ang2: e.shift,
-        vecgrp: '', mag1: 0, mag2: 0 });
+        vecgrp: '', bmag: 0 });
     } else {
-      branches.push({ i: e.f, j: e.t, r: e.r, x: e.x, b: neg ? 0 : e.b, gi: 0, bi: 0, gj: 0, bj: 0,
+      branches.push({ i: e.f, j: e.t, r: e.r, x: e.x, b: neg ? 0 : e.b,
         rate1: e.rate[0], rate2: e.rate[1], rate3: e.rate[2], metre: 0, len: 0 });
     }
     // xfmr3 has no charging, and the line block cannot hold a negative one, so
@@ -8119,6 +8237,7 @@ function caseToCircuit(c) {
   c.branches.forEach(function (br) { bump(br.i); bump(br.j); });
   c.xfmrs.forEach(function (t) { bump(t.i); bump(t.j); });
   (c.xfmrs3w || []).forEach(function (t) { bump(t.i); bump(t.j); bump(t.k); });
+  (c.ties || []).forEach(function (t) { bump(t.i); bump(t.j); });
   c.gens.forEach(function (gn) { bump(gn.i); });
   c.loads.forEach(function (ld) { bump(ld.i); });
   c.shunts.forEach(function (sh) { bump(sh.i); if (sh.gl < 0 && sh.bl) bump(sh.i); });
@@ -8140,7 +8259,7 @@ function caseToCircuit(c) {
     // case reads as clutter before you run auto-layout on it.
     blocks.push({ id: id, type: 'bus', x: x, y: y, rot: 0,
       params: { name: b.name || ('Bus ' + b.i), taps: taps, len: 50 * taps,
-        Vbase: b.baseKV * 1000,
+        Vbase: (b.baseKV || 1) * 1000, // blank base kV: the 1 kV every conversion here assumes
         Vhi: b.nvhi > 0 ? b.nvhi : 0, Vlo: b.nvlo > 0 ? b.nvlo : 0,
         area: b.area || 0, zone: b.zone || 0, owner: b.owner || 0 } });
     busInfo[b.i] = { blockId: id, x: x, y: y, tap: 0, va: b.va };
@@ -8210,11 +8329,20 @@ function caseToCircuit(c) {
   // --- Loads -> pq (pure constant power) or zip (when RAW carries I/Y parts) ---
   // RAW splits a load into constant power (PL/QL), constant current (IP/IQ) and
   // constant admittance (YP/YQ), all in MW/Mvar at 1.0 pu. The zip block wants
-  // the total at V0 plus the Z/I/P fractions, so normalize by the total.
+  // the total at V0 plus the Z/I/P fractions, so normalize by the total. The power
+  // flow takes a zip at its nominal P and Q, so V0 is the file's own bus voltage
+  // and the parts are restated there: the same load law, exact at the case's
+  // operating point instead of at 1.0 pu. (A MATPOWER load arrives that way.)
   c.loads.forEach(function (ld, idx) {
     var bi = busOf(ld.i); if (!bi) return;
     var id = newId();
     var y = bi.y + 120 + (idx % 3) * 90;
+    var v0 = ld.v0;
+    if (!v0) {
+      v0 = busRec(ld.i).vm > 0 ? busRec(ld.i).vm : 1;
+      ld = { i: ld.i, pl: ld.pl, ql: ld.ql, ip: ld.ip * v0, iq: ld.iq * v0,
+        yp: ld.yp * v0 * v0, yq: ld.yq * v0 * v0 };
+    }
     var pTot = ld.pl + ld.ip + ld.yp;
     var qTot = ld.ql + ld.iq + ld.yq;
     var isZip = (ld.ip || ld.iq || ld.yp || ld.yq);
@@ -8226,7 +8354,7 @@ function caseToCircuit(c) {
       var fp = frac(ld.yp, ld.ip, ld.pl, pTot);
       var fq = frac(ld.yq, ld.iq, ld.ql, qTot);
       blocks.push({ id: id, type: 'zip', x: bi.x + 260, y: y, rot: 0,
-        params: { P: pTot * 1000, Q: qTot * 1000, V0: (ld.v0 || 1) * (bus.baseKV || 1) * 1000,
+        params: { P: pTot * 1000, Q: qTot * 1000, V0: v0 * (bus.baseKV || 1) * 1000,
           az: fp[0], ai: fp[1], ap: fp[2], bz: fq[0], bi: fq[1], bp: fq[2] } });
     } else {
       blocks.push({ id: id, type: 'pq', x: bi.x + 260, y: y, rot: 0,
@@ -8311,15 +8439,6 @@ function caseToCircuit(c) {
   }
 
   // --- Branches -> line (R Ω, L mH, C µF on the from-bus base) ---
-  // Line-end shunts (GI/BI at from, GJ/BJ at to): the line block models the pi
-  // shunt as two equal C/2 halves, so the per-end admittances cannot be placed
-  // individually. The net end-shunt susceptance (BI + BJ) is folded into the
-  // total pi susceptance and split equally, an approximation that misplaces
-  // (BI - BJ)/2 per end when the ends differ. Shunt conductance (GI + GJ) and a
-  // net inductive susceptance have no line-block representation and are dropped;
-  // both are warned. The from-bus base is used for the fold (BI shares it; BJ is
-  // on the to-bus base, equal at both ends in the common case).
-  var endShN = 0;
   c.branches.forEach(function (br) {
     var bi = busOf(br.i), bj = busOf(br.j);
     if (!bi || !bj) return;
@@ -8328,10 +8447,7 @@ function caseToCircuit(c) {
     var R = br.r * zb;
     var X = br.x * zb;
     var L_mH = X / TWO_PI_F * 1000;
-    var bEnd = (br.bi || 0) + (br.bj || 0);            // net extra end-shunt susceptance (pu)
-    var bTot = br.b + bEnd;
-    var C_uF = bTot > 0 ? (bTot / zb) / TWO_PI_F * 1e6 : 0;
-    if (br.gi || br.bi || br.gj || br.bj) endShN++;
+    var C_uF = br.b > 0 ? (br.b / zb) / TWO_PI_F * 1e6 : 0;
     var id = newId();
     blocks.push({ id: id, type: 'line', x: (bi.x + bj.x) / 2, y: (bi.y + bj.y) / 2, rot: 0,
       params: { R: R, L: L_mH, C: C_uF, Rm: 0, Lm: 0,
@@ -8340,12 +8456,15 @@ function caseToCircuit(c) {
     wires.push({ a: [id, 0], b: [bi.blockId, takeTap(br.i)] });
     wires.push({ a: [id, 1], b: [bj.blockId, takeTap(br.j)] });
   });
-  if (endShN > 0) {
-    warnings.push(endShN + ' branch(es) carry line-end shunts (GI/BI/GJ/BJ); ' +
-      'the net susceptance is folded into the line pi-C (split equally between ' +
-      'ends, an approximation when the ends differ) and shunt conductance / net ' +
-      'inductive susceptance are dropped (no per-end G or shunt-L on the line block).');
-  }
+  // --- Closed bus ties -> breakers (closed, no scheduled operation) ---
+  (c.ties || []).forEach(function (t) {
+    var bi = busOf(t.i), bj = busOf(t.j);
+    var id = newId();
+    blocks.push({ id: id, type: 'brk', x: (bi.x + bj.x) / 2, y: (bi.y + bj.y) / 2, rot: 0,
+      params: { tclose: -1, topen: -1, init: 1, nOps: 1 } });
+    wires.push({ a: [id, 0], b: [bi.blockId, takeTap(t.i)] });
+    wires.push({ a: [id, 1], b: [bj.blockId, takeTap(t.j)] });
+  });
 
   // --- Transformer winding voltage, per the CW (winding data I/O) code ---
   // CW=1: WINDV is per unit of the BUS base voltage.
@@ -8387,16 +8506,11 @@ function caseToCircuit(c) {
     var zb = zbase(baseKV, mva);
     return { R: r * zb, L_mH: (x * zb) / TWO_PI_F * 1000 };
   }
-  // Magnetizing susceptance MAG2 (pu on SBASE1-2, winding-1 LL base) -> per-phase
-  // magnetizing Lm in mH, the same per-phase/LL-base convention as leakOhms and
-  // the branch conversion. Lm = Zbase/(w*Bpu). MAG2 <= 0 (capacitive or absent)
-  // yields 0: xfmr3 has no shunt-C param, so a capacitive magnetizing branch is
-  // dropped (warned). MAG1 (core-loss conductance) has no xfmr3 param either and
-  // is dropped; only the linear inductive shunt is carried (PSS/E carries no
-  // saturation knee, so this is the linear part only, like makeXfmr3s's Lm).
-  function magLm(bmag, mva, nomKV) {
-    if (!(bmag > 0)) return 0;
-    return (zbase(nomKV, mva) / (TWO_PI_F * bmag)) * 1000;
+  // Magnetizing susceptance (pu, system base, bus I voltage) -> per-phase Lm in
+  // mH. Like the leakage, Lm is a PER-WINDING value in xfmr3, so a delta winding 1
+  // takes zmul = 3 as well. 0 means no magnetizing branch.
+  function magLm(bmag, kv, zmul) {
+    return bmag > 0 ? zmul * zbase(kv, c.sbase) / (TWO_PI_F * bmag) * 1000 : 0;
   }
   // Which vector group an imported two-winding transformer gets, and by how
   // much its leakage has to be rebased. Returns { conn, zmul }.
@@ -8443,7 +8557,7 @@ function caseToCircuit(c) {
   }
 
   // --- 2-winding transformers -> xfmr3 (3-phase, LL nameplate + leakage ohms) ---
-  var oddAng = 0, magN = 0, magCapN = 0, vecDeltaNoAng = 0;
+  var oddAng = 0, vecDeltaNoAng = 0;
   // A VECGRP delta on a record whose ANG is zero: the file's own convention for
   // a delta-wye unit in a positive-sequence case. Counted so the import can say
   // so once, rather than either rotating the case or staying silent about a
@@ -8465,9 +8579,7 @@ function caseToCircuit(c) {
     if (sh && !isD(sh)) oddAng++;
     countSilentDelta(t.vecgrp, [sh]);
     var cn = connOf(t.ang1, t.ang2, t.vecgrp);
-    var Lm = magLm(t.mag2, t.sbase12, nominalKV(t.nomv1, kv1));
-    if (t.mag2 > 0) magN++;
-    else if (t.mag2 < 0) magCapN++;
+    var Lm = magLm(t.bmag, kv1, cn.zmul);
     var id = newId();
     blocks.push({ id: id, type: 'xfmr3', x: (bi.x + bj.x) / 2, y: (bi.y + bj.y) / 2 + 60, rot: 0,
       params: { conn: cn.conn, V1: v1 * 1000, V2: v2 * 1000,
@@ -8505,9 +8617,7 @@ function caseToCircuit(c) {
     var v1 = windingKV(t.windv1, t.nomv1, kv1, t.cw);
     var zb = zbase(leakKV(t.nomv1, kv1, v1, t.cz), c.sbase); // primary-referred
     var toL = function (x) { return (x * zb) / TWO_PI_F * 1000; };
-    var Lm = magLm(t.mag2, t.sb12, nominalKV(t.nomv1, kv1));
-    if (t.mag2 > 0) magN++;
-    else if (t.mag2 < 0) magCapN++;
+    var Lm = magLm(t.bmag, kv1, 1);
     var v2 = windingKV(t.windv2, t.nomv2, kv2, t.cw);
     var v3 = windingKV(t.windv3, t.nomv3, kv3, t.cw);
     // xfmr3w's primary is always Y; a ~30 deg shift on a winding means it is the
@@ -8565,15 +8675,6 @@ function caseToCircuit(c) {
       'leaves it out). They are imported as Yy0, which reproduces the source ' +
       'case\'s solved angles; set the connection by hand before an unbalanced or ' +
       'EMT study, where the delta\'s shift and zero-sequence behavior do matter.');
-  }
-  if (magN > 0) {
-    warnings.push(magN + ' transformer(s) carry a magnetizing branch (MAG2); ' +
-      'imported as a linear Lm shunt on the primary winding (no saturation knee, ' +
-      'core-loss conductance MAG1 dropped).');
-  }
-  if (magCapN > 0) {
-    warnings.push(magCapN + ' transformer(s) have a capacitive magnetizing branch ' +
-      '(MAG2 < 0); xfmr3 has no shunt-C param, so this is dropped.');
   }
 
   // --- One voltage probe per bus on its reserved spare tap ---

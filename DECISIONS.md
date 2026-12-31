@@ -4633,3 +4633,35 @@ before. No available case has `NOMV1` different from the bus base, so that rule 
 closed-form fixture and on MATPOWER's converter using the same one. For a three-winding unit
 all pairs use winding 1's base, as before. `iec60909_hv_network` had the error in all six
 transformers and is corrected; `ieee_harmonics_14bus` has nominal taps and is unchanged.
+
+## 2026-12-31: PSS/E import checked by bus balance, and what that found
+
+Comparing solved voltages says a case is off, not why. Putting a solved file's own voltages
+into the imported network and reading the power left over at each bus names the element. Doing
+that on the available cases showed these errors, all fixed in `src/import.js`:
+
+- **Closed system switching devices were skipped**, cutting the network there. Each is now a
+  closed `brk`, so it can also be operated.
+- **Three-winding units with one winding out (STAT 2, 3, 4) were dropped whole.** The other two
+  windings are a two-winding unit with that pair's own measured impedance.
+- **`CM` was ignored and the sign of MAG2 was backwards.** With CM=1 it is a susceptance on the
+  system base, negative when inductive. This corrects the 2026-07-24 entry. No-load loss and
+  capacitive values become bus shunts, and a delta winding 1 takes three times the `Lm`.
+- **YQ had the wrong sign** (negative is inductive), and DGENP/DGENQ were ignored.
+- **A generator regulating another bus used that bus's setpoint at its own terminals.** It now
+  holds the terminal voltage stored in the file: right for a solved case at its own operating
+  point, and warned about, because the control itself is not modeled.
+- **ZIP loads are restated at the stored voltage**, because the power flow takes a `zip` at its
+  nominal P and Q. The load law is unchanged.
+- **Line-end shunts are shunts at their own bus**, replacing the 2026-07-24 fold into the line
+  capacitance, which put up to 16 Mvar at the wrong end in one case. They do not switch with
+  the line, which the import says.
+- **A blank base voltage is 1 kV on the bus block too**, as in every conversion. The solve was
+  right but the per-unit readout was not.
+
+Result: a 23-bus case went from 0.044 to 0.000007 pu at its worst bus, and all 1648 buses of
+another agree within 0.001 pu. A 45-bus case is still up to 0.13 pu off, all of it from things
+the import says it does not model: HVDC reactive power and losses, FACTS devices, induction
+machines, small phase shifts and impedance correction tables. Adding their missing power by hand
+lands every bus within 0.00002 pu. New warnings cover correction tables and buses that open
+breakers split into sections, which one node per bus cannot represent.
