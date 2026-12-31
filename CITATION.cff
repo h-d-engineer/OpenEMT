@@ -30,6 +30,9 @@ repository-code: "https://github.com/h-d-engineer/OpenEMT"
 doi: 10.5281/zenodo.21857083
 identifiers:
   - type: doi
+    value: 10.5281/zenodo.25847703
+    description: "Archived snapshot of version 0.1.2"
+  - type: doi
     value: 10.5281/zenodo.21864691
     description: "Archived snapshot of version 0.1.1"
   - type: doi
