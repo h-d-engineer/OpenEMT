@@ -1069,6 +1069,10 @@ function caseToCircuit(c) {
     // bus as PQ.
     var qt = gn.qt, qb = gn.qb;
     if (qt >= 9000 && qb <= -9000) { qt = 0; qb = 0; }
+    // In the file 0/0 means the opposite: a machine that supplies no reactive
+    // power, so its bus voltage floats. Write it as a fixed output of 1 var, which
+    // the block can tell from "unlimited". A swing machine is never limited.
+    else if (!qt && !qb && !isSlack) { qt = 1e-6; qb = 1e-6; }
     var id = newId();
     blocks.push({ id: id, type: 'syncgen', x: bi.x - 260, y: bi.y + 40, rot: 0,
       params: {

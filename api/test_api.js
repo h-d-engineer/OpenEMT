@@ -318,6 +318,18 @@ function approxPct(sim, exp) { return Math.abs(sim - exp) / Math.abs(exp) * 100;
   };
   [['R-W2OUT', 0.015, 0.25], ['R-W3OUT', 0.01, 0.2], ['R-W1OUT', 0.02, 0.3]].forEach(([b, R, X]) =>
     check('three-winding ' + b + ' = ' + far(R, X).toFixed(5) + ' pu', Math.abs(bn[b] - far(R, X)) < 1e-7, bn[b]));
+  // QT = QB = 0 is a machine with no reactive output, not an unlimited one: bus 2
+  // must float below its 1.01 setpoint. On the swing bus the same zeros mean nothing.
+  const zq = new OpenEMT();
+  const zr = fs.readFileSync(path.resolve(__dirname, '..', 'tests', 'fixtures', 'psse_3bus.raw'), 'utf8')
+    .replace(/ (?:150|120)\.000,  -100\.000,1\.0/g, '   0.000,     0.000,1.0');
+  zq.importCase(zr);
+  const zp = zq.runPowerFlow(), zb = n => zp.busBlocks.find(b => b.name === n).Vpu;
+  const zg = zq.getCircuit().blocks.filter(b => b.type === 'syncgen').map(b => b.params);
+  check('zero reactive limits fix the output at zero, swing bus excepted', zp.converged
+    && zg[0].Qmax === 0 && zg[1].Qmax > 0 && zg[1].Qmax === zg[1].Qmin
+    && Math.abs(zb('BUS-1') - 1.03) < 1e-6 && Math.abs(zb('BUS-2') - 1.01) > 1e-3, zb('BUS-2') + ' ' + JSON.stringify(zg.map(g => g.Qmax)));
+
   // A file may leave BASKV blank; every conversion then assumes 1 kV, and so must the bus.
   const raw = fs.readFileSync(path.resolve(__dirname, '..', 'tests', 'fixtures', 'psse_3bus.raw'), 'utf8');
   const nb = new OpenEMT();

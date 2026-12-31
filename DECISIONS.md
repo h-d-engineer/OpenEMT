@@ -4665,3 +4665,11 @@ the import says it does not model: HVDC reactive power and losses, FACTS devices
 machines, small phase shifts and impedance correction tables. Adding their missing power by hand
 lands every bus within 0.00002 pu. New warnings cover correction tables and buses that open
 breakers split into sections, which one node per bus cannot represent.
+
+## 2026-12-31: Imported zero reactive limits mean zero, not unlimited
+
+The blocks read Qmax = Qmin = 0 as "no limit", while a case file means a machine with no
+reactive output, whose bus voltage floats. The importer now writes such a machine as a fixed
+output of 1 var, the stand-in MATPOWER generators on load buses already used. It applies to both
+formats. Swing machines keep 0/0, because they are never limited. With this, all 1648 buses of
+the case above agree with the file within 0.0001 pu; 89 did not before.
