@@ -497,6 +497,14 @@ older versions ignore, undo, and a redraw cheap enough to keep panning smooth.
 
 ## Shipped examples
 
+- **Illinois Institute of Technology (IIT) campus microgrid.** Requested
+  2027-01-02: model it as a shipped example. First step is to collect what is
+  published about it (one-line, ratings, cable data, generation, storage,
+  controls) and note the source of each number, because the data decides the
+  scope. Build it from that published data only, list every assumption in
+  `examples/README.md` as for the PNNL data center cases, and check which
+  behaviours (islanding, resynchronizing, load restoration) the existing blocks
+  already cover. Any new block or control needs the usual IP screening first.
 - ~~**`ieee_harmonics_14bus.json` power-flows but its EMT run is singular.**~~
   DONE 2026-08-14 (why in DECISIONS.md). Both standard RAW-import fixes were
   needed and neither of the three shortcuts below was taken: the two `Yd11`
