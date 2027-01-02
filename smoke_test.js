@@ -5677,4 +5677,31 @@ console.log('gfm status:', els_stubs.stat.textContent);
  record('docs','the docked layout places every toolbar control exactly once', !bad.length);
 }
 
+// ---- button icons ----
+// A <use> that names a missing symbol draws nothing and raises no error, so a
+// typo would ship as a blank button. And the licence of the icon set requires
+// its notices in every copy, which includes the built single file.
+{
+ const fs=require('fs'), path=require('path'), vm=require('vm');
+ const rd=(...p)=>fs.readFileSync(path.join(__dirname,...p),'utf8');
+ const have=[...rd('src','icons.svg').matchAll(/<symbol id="i-([^"]+)"/g)].map(m=>m[1]);
+ const sh=rd('src','shell.html').split('</style>')[1].replace(/<!--[\s\S]*?-->/g,''), dk=rd('src','dock.js');
+ const dockBtns=vm.runInNewContext(dk+'\n;DOCK_TABS',{}).flatMap(t=>t.groups.flatMap(g=>g[1])).filter(Array.isArray);
+ const used=new Set([...[...sh.matchAll(/href="#i-([^"]+)"/g)].map(m=>m[1]), ...dockBtns.map(b=>String(b[3])),
+   ...[...(dk+rd('src','ui.js')).matchAll(/\bicon\('([^']+)'/g)].map(m=>m[1])]);
+ const bad=[];
+ used.forEach(n=>{ if(!have.includes(n)) bad.push('icon "'+n+'" is used but is not in src/icons.svg'); });
+ have.forEach(n=>{ if(!used.has(n)) bad.push('icon "'+n+'" is in src/icons.svg but nothing uses it'); });
+ const bar=sh.slice(sh.indexOf('<div class="pal">'),sh.indexOf('<button id="fabrun"'));
+ const btns=bar.match(/<button\b[\s\S]*?<\/button>/g)||[];
+ if(btns.length<15) bad.push('only '+btns.length+' toolbar buttons parsed: the markup moved, fix this check');
+ btns.forEach(b=>{ if(!b.includes('<svg class="ic')) bad.push('toolbar button without an icon: '+b.slice(0,60)); });
+ const built=rd('index.html').split('<script>')[0];
+ if(!have.length||!have.every(n=>built.includes('<symbol id="i-'+n+'"'))) bad.push('index.html does not carry every icon: run build.py');
+ ['ISC License','Lucide Icons and Contributors','this permission notice appear in all copies','The MIT License (MIT)','Cole Bemis','shall be included in all']
+  .forEach(s=>{ if(!built.includes(s)) bad.push('index.html lost the icon licence text "'+s+'"'); });
+ bad.forEach(b=>console.log('  icons: '+b));
+ record('docs','every button icon exists and its licence ships in index.html', !bad.length);
+}
+
 summary();

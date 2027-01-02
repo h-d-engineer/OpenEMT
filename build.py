@@ -120,6 +120,7 @@ if _unknown:
 xcheck_json = json.dumps(xcheck, separators=(',', ':'), sort_keys=True)
 
 out = (shell
+       .replace('<!--__ICONS__-->', (src / 'icons.svg').read_text(encoding='utf-8').rstrip())
        .replace('/*__BLOCKS_JS__*/', blocks_js)
        .replace('/*__SOLVER_JS__*/', solver_js)
        .replace('/*__IMPORT_JS__*/', import_js)
