@@ -48,13 +48,19 @@ max-width:1400px;width:100%;font-family:system-ui,-apple-system,sans-serif;font-
   color:var(--tx2);border:1px solid var(--bd);border-radius:6px;cursor:pointer}
 .emt .infobtn:hover{background:var(--sfc1);color:var(--tx)}
 .emt .infobtn.on{background:var(--accf);color:var(--acct);border-color:var(--accf)}
+/* Button icons (src/icons.svg). They take the button's text colour, so every
+   skin, the dark theme and the on/disabled states need no rules of their own. */
+.ic{width:14px;height:14px;flex:none;vertical-align:-2.5px;margin-right:4px;pointer-events:none;
+  fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ic.fill{fill:currentColor}
+.ic.solo{margin-right:0}
 .emt .sub{font-size:12px;color:var(--tx3);margin:0 0 8px;max-width:96ch}
 .emt .sub[hidden]{display:none}
 .emt .aboutx{font-size:11px;margin-left:8px;padding:1px 8px;background:transparent;color:var(--tx2);
   border:1px solid var(--bd);border-radius:6px;cursor:pointer;white-space:nowrap}
 .emt .aboutx:hover{background:var(--sfc1);color:var(--tx)}
 .emt .pal{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
-.emt .pal button{font-size:12px;padding:5px 10px;background:transparent;color:var(--tx);border:1px solid var(--bds);border-radius:8px;cursor:pointer}
+.emt .pal button{font-size:12px;padding:5px 7px;background:transparent;color:var(--tx);border:1px solid var(--bds);border-radius:8px;cursor:pointer}
 .emt .pal button:hover{background:var(--sfc1)}
 .emt .mode{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--tx2)}
 .emt select,.emt input{background:var(--sfc);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:2px 6px}
@@ -305,8 +311,10 @@ body.pseudofs-host{overflow:hidden}
 .emt .library .palitem{width:100%}
 /* Toolbar clusters: the flat button row is grouped into labeled panels
    (Blocks, Edit, File, Sim, Run) for scannability. */
-.emt .tcl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;
-  border:1px solid var(--bd);border-radius:9px;padding:3px 8px;background:var(--sfc1)}
+/* Spacing is tight on purpose: Blocks, Edit and File share one row at 1280px
+   with only a few pixels to spare, and one more row costs the canvas 40px. */
+.emt .tcl{display:flex;align-items:center;gap:4px;flex-wrap:wrap;
+  border:1px solid var(--bd);border-radius:9px;padding:3px 6px;background:var(--sfc1)}
 .emt .tcl-l{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
   color:var(--tx3);margin-right:2px;white-space:nowrap}
 #widebtn.on{background:var(--accf);color:var(--acct);border-color:var(--accf)}
@@ -347,7 +355,7 @@ body.pseudofs-host{overflow:hidden}
      is the whole point of collapsing the rest: 30 controls at 21px do not
      become usable by rearranging them. */
   .emt .pal button,.emt .pal select,.emt .pal input[type=number]{min-height:44px}
-  .emt .pal .tcl{padding:4px 8px}
+  .emt .pal .tcl{padding:4px 8px;gap:6px}
   .emt .morebtn{display:inline-flex;align-items:center;min-height:44px}
   .emt.fab .fabrun{display:flex}
   /* Collapsed by default: Edit and Sim entirely, and the File cluster down to
@@ -355,7 +363,9 @@ body.pseudofs-host{overflow:hidden}
      visitor needs to see something happen. */
   .emt .tcl-edit,.emt .tcl-sim,.emt .tcl-file .filemore,.emt .runmore{display:none}
   .emt.more .tcl-edit,.emt.more .tcl-sim{display:flex}
-  .emt.more .tcl-file .filemore,.emt.more button.runmore{display:inline-flex}
+  .emt.more .tcl-file .filemore,.emt.more button.runmore{display:inline-flex;align-items:center}
+  /* No room beside the words here: they wrapped and squeezed the plot title. */
+  .emt .plothead .ic:not(.solo){display:none}
   .emt.more span.runmore{display:inline-flex}
   /* A checkbox is 13px and cannot grow, so the tap target is its label.
      Deliberately does NOT set display on .mode: it is already inline-flex from
@@ -580,6 +590,7 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
 </style>
 </head>
 <body>
+<!--__ICONS__-->
 <div class="emt">
 <!-- Identity, project and status share one row, and the toolbar follows it.
      They used to be three stacked blocks (h1, then the description paragraph,
@@ -590,9 +601,9 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
 <div class="statusrow">
   <h1 class="brand">OpenEMT</h1>
   <button class="infobtn" id="infobtn" onclick="toggleAbout()"
-    title="What OpenEMT is, and the beta caveat">&#9432;</button>
+    title="What OpenEMT is, and the beta caveat"><svg class="ic solo" aria-hidden="true"><use href="#i-info"/></svg></button>
   <button class="infobtn" id="helpbtn" onclick="toggleHelp()"
-    title="How to drive this: canvas gestures and the keyboard shortcuts (or press ?)">?</button>
+    title="How to drive this: canvas gestures and the keyboard shortcuts (or press ?)"><svg class="ic solo" aria-hidden="true"><use href="#i-circle-question-mark"/></svg></button>
   <span class="projname" id="projname" title="Loaded circuit. &bull; marks unsaved changes">Demo</span>
   <!-- Replaced within ~400ms by whatever the landing case reports, so this is
        the pre-boot state, not onboarding. The interaction model needs a home
@@ -619,31 +630,31 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
   <!-- Narrow screens show only Library, Examples, Power flow and Run; this
        reveals the rest. Hidden on desktop, where everything already fits. -->
   <button id="morebtn" class="morebtn" onclick="toggleMore()"
-    title="Show the rest of the toolbar: edit, file and simulation settings.">&#8943; More</button>
+    title="Show the rest of the toolbar: edit, file and simulation settings."><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg>More</button>
   <div class="tcl"><span class="tcl-l">Blocks</span>
-    <button id="libbtn" onclick="toggleLibrary()" title="Show/hide the component library. Click an item to drop it on the canvas, or drag it where you want it.">Library</button>
+    <button id="libbtn" onclick="toggleLibrary()" title="Show/hide the component library. Click an item to drop it on the canvas, or drag it where you want it."><svg class="ic" aria-hidden="true"><use href="#i-blocks"/></svg>Library</button>
   </div>
   <div class="tcl tcl-edit"><span class="tcl-l">Edit</span>
-    <button id="undobtn" onclick="undo()" disabled title="Undo (Ctrl+Z)">&#8630; Undo</button>
-    <button id="redobtn" onclick="redo()" disabled title="Redo (Ctrl+Y / Ctrl+Shift+Z)">&#8631; Redo</button>
-    <button id="delbtn" onclick="delSelected()">Delete</button>
-    <button id="clearbtn" onclick="clearAll()">Clear</button>
-    <button id="layoutbtn" onclick="autoLayout()" title="Arrange the circuit automatically (best fit). Ctrl+Z undoes it.">Layout</button>
-    <button id="widebtn" onclick="toggleWide()" title="Fill the available screen width (for wide monitors).">&#x2194; Wide</button>
-    <button id="parambtn" onclick="toggleParams()" title="Show/hide the parameter panel that appears when a block is selected. Off keeps the canvas unobstructed while navigating and rearranging.">&#9881; Params</button>
-    <button id="scibtn" onclick="toggleScience()" title="Show/hide the physics/equations panel that appears when a block is selected. Off keeps the canvas unobstructed while navigating and rearranging.">&#9883; Science</button>
+    <button id="undobtn" onclick="undo()" disabled title="Undo (Ctrl+Z)"><svg class="ic" aria-hidden="true"><use href="#i-undo-2"/></svg>Undo</button>
+    <button id="redobtn" onclick="redo()" disabled title="Redo (Ctrl+Y / Ctrl+Shift+Z)"><svg class="ic" aria-hidden="true"><use href="#i-redo-2"/></svg>Redo</button>
+    <button id="delbtn" onclick="delSelected()"><svg class="ic" aria-hidden="true"><use href="#i-trash-2"/></svg>Delete</button>
+    <button id="clearbtn" onclick="clearAll()"><svg class="ic" aria-hidden="true"><use href="#i-eraser"/></svg>Clear</button>
+    <button id="layoutbtn" onclick="autoLayout()" title="Arrange the circuit automatically (best fit). Ctrl+Z undoes it."><svg class="ic" aria-hidden="true"><use href="#i-network"/></svg>Layout</button>
+    <button id="widebtn" onclick="toggleWide()" title="Fill the available screen width (for wide monitors)."><svg class="ic" aria-hidden="true"><use href="#i-move-horizontal"/></svg>Wide</button>
+    <button id="parambtn" onclick="toggleParams()" title="Show/hide the parameter panel that appears when a block is selected. Off keeps the canvas unobstructed while navigating and rearranging."><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg>Params</button>
+    <button id="scibtn" onclick="toggleScience()" title="Show/hide the physics/equations panel that appears when a block is selected. Off keeps the canvas unobstructed while navigating and rearranging."><svg class="ic" aria-hidden="true"><use href="#i-atom"/></svg>Science</button>
   </div>
   <div class="tcl tcl-file"><span class="tcl-l">File</span>
-    <button id="savebtn" class="filemore" onclick="saveCircuit()">Save</button>
+    <button id="savebtn" class="filemore" onclick="saveCircuit()"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button>
     <select id="examplesel" onchange="loadExampleByName(this.value);this.selectedIndex=0"
       title="Open a shipped example circuit. Nothing to download: they are built into this file.">
       <option value="">Examples&#8230;</option>
     </select>
-    <button id="linkbtn" class="filemore" onclick="copyCaseLink()" title="Copy a shareable link to this case. Shipped examples only: an arbitrary circuit does not fit in a URL, so use Save for those.">&#128279; Link</button>
-    <button id="loadbtn" class="filemore" onclick="document.getElementById('loadfile').click()">Load</button>
+    <button id="linkbtn" class="filemore" onclick="copyCaseLink()" title="Copy a shareable link to this case. Shipped examples only: an arbitrary circuit does not fit in a URL, so use Save for those."><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg>Link</button>
+    <button id="loadbtn" class="filemore" onclick="document.getElementById('loadfile').click()"><svg class="ic" aria-hidden="true"><use href="#i-folder-open"/></svg>Load</button>
     <input type="file" id="loadfile" accept=".json,application/json" style="display:none"
       onchange="if(this.files[0])loadCircuit(this.files[0]);this.value=''">
-    <button id="importbtn" class="filemore" onclick="document.getElementById('importfile').click()" title="Import a PSS/E RAW case (.raw) or a MATPOWER case (.m) and convert it to an OpenEMT circuit. Generators become synchronous machines with generic placeholder dynamics.">Import</button>
+    <button id="importbtn" class="filemore" onclick="document.getElementById('importfile').click()" title="Import a PSS/E RAW case (.raw) or a MATPOWER case (.m) and convert it to an OpenEMT circuit. Generators become synchronous machines with generic placeholder dynamics."><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg>Import</button>
     <input type="file" id="importfile" accept=".raw,.RAW,.m,.M" style="display:none"
       onchange="if(this.files[0])importCircuit(this.files[0]);this.value=''">
   </div>
@@ -673,15 +684,15 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
          in the circuit, and burying a control with that much blast radius is
          how the sqrt(3) trap in CLAUDE.md gets sprung. -->
     <button id="simadvbtn" onclick="toggleSimAdv(event)"
-      title="Numerics: solver time step, plot sampling, and flow arrows. Appearance: the skin.">&#9881;</button>
+      title="Numerics: solver time step, plot sampling, and flow arrows. Appearance: the skin."><svg class="ic solo" aria-hidden="true"><use href="#i-settings"/></svg></button>
   </div>
   <div class="tcl"><span class="tcl-l">Run</span>
-    <button id="pfbtn" class="runmore" onclick="solvePF()" title="Solve the steady-state power flow and annotate each bus with |V| (pu) and angle (green in the 0.95 to 1.05 band, red outside).">&#9878; Power flow</button>
+    <button id="pfbtn" class="runmore" onclick="solvePF()" title="Solve the steady-state power flow and annotate each bus with |V| (pu) and angle (green in the 0.95 to 1.05 band, red outside)."><svg class="ic" aria-hidden="true"><use href="#i-waypoints"/></svg>Power flow</button>
     <span class="mode runmore" title="Start the Run from the power-flow operating point instead of a cold start (no startup swing). Solves the power flow first; falls back to cold start if it does not converge.">
       <label><input type="checkbox" id="pfinit" checked> Init from PF</label>
     </span>
-    <button id="runbtn" onclick="runEMTLive()" style="font-weight:600">&#9654; Run</button>
-    <button id="stopbtn" onclick="stopSim()" disabled>&#9632; Stop</button>
+    <button id="runbtn" onclick="runEMTLive()" style="font-weight:600"><svg class="ic fill" aria-hidden="true"><use href="#i-play"/></svg>Run</button>
+    <button id="stopbtn" onclick="stopSim()" disabled><svg class="ic fill" aria-hidden="true"><use href="#i-square"/></svg>Stop</button>
   </div>
 </div>
 <!-- Sticky Run for narrow screens. The toolbar is at the top of a page you
@@ -689,7 +700,7 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
      primary verb is off screen. Appears only under 760px and only once the
      real Run button has scrolled out of view, and becomes Stop while a run is
      in flight so a long run can be cancelled without scrolling back up. -->
-<button id="fabrun" class="fabrun" onclick="fabAction()">&#9654; Run</button>
+<button id="fabrun" class="fabrun" onclick="fabAction()"><svg class="ic fill" aria-hidden="true"><use href="#i-play"/></svg>Run</button>
 <div id="help" class="helppanel" style="display:none">
   <div class="help-hd">
     <strong>How to drive OpenEMT</strong>
@@ -730,10 +741,10 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
   <div class="dksplit v" data-split="tree" data-pane="casetree" title="Drag to resize; double-click to reset"></div>
   <svg id="cnv" viewBox="0 0 680 340" xmlns="http://www.w3.org/2000/svg"></svg>
   <div class="zoomctl">
-    <button onclick="zoomBy(1.3)" title="Zoom in">+</button>
-    <button onclick="zoomBy(1/1.3)" title="Zoom out">&minus;</button>
-    <button onclick="resetView()" title="Reset view" style="font-size:12px">&#8634;</button>
-    <button onclick="toggleFullscreen()" title="Fullscreen (Esc to exit)" style="font-size:12px">&#x26F6;</button>
+    <button onclick="zoomBy(1.3)" title="Zoom in"><svg class="ic solo" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    <button onclick="zoomBy(1/1.3)" title="Zoom out"><svg class="ic solo" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <button onclick="resetView()" title="Reset view"><svg class="ic solo" aria-hidden="true"><use href="#i-rotate-ccw"/></svg></button>
+    <button onclick="toggleFullscreen()" title="Fullscreen (Esc to exit)"><svg class="ic solo" aria-hidden="true"><use href="#i-expand"/></svg></button>
   </div>
   <div class="props" id="params"></div>
   <div class="sci-rail" id="science"></div>
@@ -759,8 +770,8 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
     <button data-m="y" onclick="setZoomMode('y')" title="Vertical only: rescales this plot's value axes">Value</button>
     <button data-m="box" onclick="setZoomMode('box')" title="Free rectangle: time and value together">Box</button>
   </span>
-  <button onclick="plotZoomBy(1.5)" title="Zoom in">+</button>
-  <button onclick="plotZoomBy(1/1.5)" title="Zoom out">&minus;</button>
+  <button onclick="plotZoomBy(1.5)" title="Zoom in"><svg class="ic solo" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  <button onclick="plotZoomBy(1/1.5)" title="Zoom out"><svg class="ic solo" aria-hidden="true"><use href="#i-minus"/></svg></button>
   <button id="zoomresetbtn" onclick="resetPlotZoom()" disabled>Reset zoom</button>
 </div>
 <div id="plots"></div>

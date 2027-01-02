@@ -1740,8 +1740,8 @@ function showProps() {
     emt.classList.remove('sel', 'nosci'); emt.classList.add('msel');
     se.innerHTML = '';
     pe.innerHTML = '<span style="font-weight:600;margin-right:12px">' + S.sel.length + ' blocks selected</span>'
-      + '<button onclick="rotateSelected()" title="Rotate each 90° clockwise (or press R)">&#8635; rotate all</button>'
-      + '<button onclick="delSelected()" title="Delete all (or press Delete)">&#128465; delete all</button>'
+      + '<button onclick="rotateSelected()" title="Rotate each 90° clockwise (or press R)">' + icon('rotate-cw') + 'rotate all</button>'
+      + '<button onclick="delSelected()" title="Delete all (or press Delete)">' + icon('trash-2') + 'delete all</button>'
       + '<span class="hint">Shift/Ctrl-click a block to toggle it, or shift/ctrl-drag empty canvas to rubber-band select.</span>';
     return;
   }
@@ -1753,7 +1753,7 @@ function showProps() {
   // Left rail: header + parameter inputs (the action side).
   let pH = '<span style="font-weight:600;margin-right:12px">' + d.label + ' #' + b.id + '</span>'
     + (hasVconv ? '<span class="hint" style="margin-right:12px">V: ' + VCONV_TAG() + '</span>' : '')
-    + '<button onclick="rotateSelected()" title="Rotate 90° clockwise (or press R)">&#8635; ' + (b.rot || 0) + '&deg;</button>';
+    + '<button onclick="rotateSelected()" title="Rotate 90° clockwise (or press R)">' + icon('rotate-cw') + (b.rot || 0) + '&deg;</button>';
   Object.entries(d.params).forEach(([k, meta]) => {
     const isText = meta.t === 'text';
     // nOps drives how many tcloseN/topenN rows render below (brk only) — its
@@ -4515,7 +4515,7 @@ function syncFab(running) {
   const f = document.getElementById('fabrun');
   if (!f) return;
   f.classList.toggle('stop', fabRunning);
-  f.textContent = fabRunning ? '■ Stop' : '▶ Run';
+  f.innerHTML = fabRunning ? icon('square', 'fill') + 'Stop' : icon('play', 'fill') + 'Run';
   f.title = fabRunning ? 'Stop the running simulation' : 'Run the simulation';
 }
 // Show it only once the real Run button has scrolled out of view. An
@@ -5435,10 +5435,10 @@ function renderPlots() {
       + '<div class="plothead">'
       + '<input class="plottitle" value="' + escAttr(pl.title) + '" onchange="renamePlot(' + pl.id + ',this.value)">'
       + '<span class="flexpad"></span>'
-      + '<button onclick="exportPlotPNG(' + pl.id + ')" title="Save this plot as a PNG image (title, legend and the current zoom included)">PNG</button>'
-      + '<button onclick="exportPlotCSV(' + pl.id + ')" title="Save the plotted samples in the current time window as CSV (one column per signal)">CSV</button>'
-      + '<button onclick="openPicker(' + pl.id + ',this)">Signals</button>'
-      + '<button class="xbtn" onclick="removePlot(' + pl.id + ')" title="Remove plot">&times;</button>'
+      + '<button onclick="exportPlotPNG(' + pl.id + ')" title="Save this plot as a PNG image (title, legend and the current zoom included)">' + icon('image') + 'PNG</button>'
+      + '<button onclick="exportPlotCSV(' + pl.id + ')" title="Save the plotted samples in the current time window as CSV (one column per signal)">' + icon('file-spreadsheet') + 'CSV</button>'
+      + '<button onclick="openPicker(' + pl.id + ',this)">' + icon('list-checks') + 'Signals</button>'
+      + '<button class="xbtn" onclick="removePlot(' + pl.id + ')" title="Remove plot">' + icon('x', 'solo') + '</button>'
       + '</div>'
       + '<div class="cnvwrap2"><canvas class="plot" id="pcv-' + pl.id + '" height="' + plotHeight(pl)
       + '" style="height:' + plotHeight(pl) + 'px"></canvas>'
@@ -5452,7 +5452,7 @@ function renderPlots() {
       + '<div class="plotgrip" data-plot="' + pl.id + '" title="Drag to resize this plot (double-click to reset)"></div></div>'
       + '<div class="hint" id="pleg-' + pl.id + '"></div></div>';
   });
-  h += '<button class="addplot" onclick="addPlot()">+ Add plot</button>';
+  h += '<button class="addplot" onclick="addPlot()">' + icon('plus') + 'Add plot</button>';
   cont.innerHTML = h;
   bindPlotInteractions();
   updateZoomInfo();
@@ -6161,7 +6161,7 @@ function setRunning(running) {
   syncFab(running); // the sticky control mirrors whichever action is live
 }
 // Solve the steady-state power flow and annotate the canvas. Standalone action
-// (the ⚖ Power flow button); Run uses the same solve to initialize when "Init
+// (the Power flow button); Run uses the same solve to initialize when "Init
 // from PF" is checked (see runEMTLive).
 function solvePF() {
   const stat = document.getElementById('stat');

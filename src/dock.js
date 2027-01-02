@@ -25,7 +25,7 @@ const DOCK_QUERY = '(min-width:1000px) and (min-height:540px)';
 
 // The tabs, as data. An item is either the CSS selector of an existing control
 // to move in ('^sel' moves the whole .mode label around it) or a new button
-// [label, js, title] for an action that so far only had a key or a mouse path.
+// [label, js, title, icon, id] for an action that so far only had a key or a mouse path.
 // smoke_test.js checks that every selector exists in shell.html and that no
 // toolbar control is left unreachable in this layout (DOCK_OMIT lists the ones
 // left out on purpose).
@@ -34,13 +34,13 @@ const DOCK_TABS = [
     ['Case', ['#examplesel', '#loadbtn', '#importbtn', '#savebtn', '#linkbtn']],
     ['History', ['#undobtn', '#redobtn']],
     ['Edit', [
-      ['Cut', 'copySelection(true)', 'Cut the selected blocks (Ctrl+X)'],
-      ['Copy', 'copySelection(false)', 'Copy the selected blocks (Ctrl+C)'],
-      ['Paste', 'pasteClipboard()', 'Paste, keeping the wiring between copied blocks (Ctrl+V)'],
-      ['Duplicate', 'duplicateSelection()', 'Duplicate the selection in place (Ctrl+D)'],
-      ['Rotate', 'rotateSelected()', 'Rotate the selection 90 degrees clockwise (R)'],
+      ['Cut', 'copySelection(true)', 'Cut the selected blocks (Ctrl+X)', 'scissors'],
+      ['Copy', 'copySelection(false)', 'Copy the selected blocks (Ctrl+C)', 'copy'],
+      ['Paste', 'pasteClipboard()', 'Paste, keeping the wiring between copied blocks (Ctrl+V)', 'clipboard-paste'],
+      ['Duplicate', 'duplicateSelection()', 'Duplicate the selection in place (Ctrl+D)', 'copy-plus'],
+      ['Rotate', 'rotateSelected()', 'Rotate the selection 90 degrees clockwise (R)', 'rotate-cw'],
       '#delbtn', '#clearbtn']],
-    ['Sheet', ['#layoutbtn', ['Fit', 'fitView()', 'Zoom to show the whole circuit']]]
+    ['Sheet', ['#layoutbtn', ['Fit', 'fitView()', 'Zoom to show the whole circuit', 'fullscreen']]]
   ] },
   { id: 'parts', label: 'Components', parts: true, groups: [] },
   { id: 'sim', label: 'Simulation', groups: [
@@ -50,14 +50,14 @@ const DOCK_TABS = [
   ] },
   { id: 'view', label: 'View', groups: [
     ['Panes', [
-      ['Case tree', 'dockToggle("tree")', 'Show or hide the case tree on the left', 'dkbtn-tree'],
+      ['Case tree', 'dockToggle("tree")', 'Show or hide the case tree on the left', 'list-tree', 'dkbtn-tree'],
       '#parambtn', '#scibtn',
-      ['Messages', 'dockToggle("msg")', 'Show or hide the message pane at the bottom', 'dkbtn-msg']]],
+      ['Messages', 'dockToggle("msg")', 'Show or hide the message pane at the bottom', 'message-square', 'dkbtn-msg']]],
     ['Graphs', [
-      ['Below sheet', 'dockPlots("below")', 'Dock the graphs under the sheet', 'dkbtn-below'],
-      ['Beside sheet', 'dockPlots("side")', 'Dock the graphs to the right of the sheet', 'dkbtn-side'],
-      ['Add graph', 'addPlot()', 'Add an empty graph, then choose its signals']]],
-    ['Sheet', ['^#flowtoggle', ['Fullscreen', 'toggleFullscreen()', 'Show only the sheet and its panes (Esc to leave)']]],
+      ['Below sheet', 'dockPlots("below")', 'Dock the graphs under the sheet', 'panel-bottom', 'dkbtn-below'],
+      ['Beside sheet', 'dockPlots("side")', 'Dock the graphs to the right of the sheet', 'panel-right', 'dkbtn-side'],
+      ['Add graph', 'addPlot()', 'Add an empty graph, then choose its signals', 'chart-spline']]],
+    ['Sheet', ['^#flowtoggle', ['Fullscreen', 'toggleFullscreen()', 'Show only the sheet and its panes (Esc to leave)', 'expand']]],
     ['Appearance', ['^#skinsel', '^#docktoggle']]
   ] }
 ];
@@ -67,6 +67,11 @@ const DOCK_PINNED = ['#runbtn', '#stopbtn'];
 // replaces the Library drawer, the window is always full width, the gear's
 // contents are in the tabs, and More only exists on narrow screens.
 const DOCK_OMIT = ['morebtn', 'libbtn', 'widebtn', 'simadvbtn', 'loadfile', 'importfile'];
+
+// A button icon from src/icons.svg, which build.py inlines into the page.
+function icon(name, cls) {
+  return '<svg class="ic' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+}
 
 let dockOn = false;
 let dockMoved = [];       // [element, placeholder comment], in move order
@@ -121,7 +126,7 @@ function enterDock() {
     + '<span class="flexpad"></span><span class="rb-pin"></span></div>'
     + DOCK_TABS.map(t => '<div class="rb-panel" data-tab="' + t.id + '">' + (t.parts ? dockPartsHtml()
       : t.groups.map(([name, items]) => '<div class="rb-group"><div class="rb-items">' + items.map(it =>
-          Array.isArray(it) ? '<button type="button"' + (it[3] ? ' id="' + it[3] + '"' : '') + ' title="' + escAttr(it[2]) + '" onclick="' + escAttr(it[1]) + '">' + it[0] + '</button>'
+          Array.isArray(it) ? '<button type="button"' + (it[4] ? ' id="' + it[4] + '"' : '') + ' title="' + escAttr(it[2]) + '" onclick="' + escAttr(it[1]) + '">' + icon(it[3]) + it[0] + '</button>'
             : '<span class="rb-slot" data-take="' + escAttr(it) + '"></span>').join('')
         + '</div><div class="rb-name">' + name + '</div></div>').join('')) + '</div>').join('');
   rb.querySelectorAll('.rb-slot').forEach(s => dockMove(s.dataset.take, s));

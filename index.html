@@ -48,13 +48,19 @@ max-width:1400px;width:100%;font-family:system-ui,-apple-system,sans-serif;font-
   color:var(--tx2);border:1px solid var(--bd);border-radius:6px;cursor:pointer}
 .emt .infobtn:hover{background:var(--sfc1);color:var(--tx)}
 .emt .infobtn.on{background:var(--accf);color:var(--acct);border-color:var(--accf)}
+/* Button icons (src/icons.svg). They take the button's text colour, so every
+   skin, the dark theme and the on/disabled states need no rules of their own. */
+.ic{width:14px;height:14px;flex:none;vertical-align:-2.5px;margin-right:4px;pointer-events:none;
+  fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ic.fill{fill:currentColor}
+.ic.solo{margin-right:0}
 .emt .sub{font-size:12px;color:var(--tx3);margin:0 0 8px;max-width:96ch}
 .emt .sub[hidden]{display:none}
 .emt .aboutx{font-size:11px;margin-left:8px;padding:1px 8px;background:transparent;color:var(--tx2);
   border:1px solid var(--bd);border-radius:6px;cursor:pointer;white-space:nowrap}
 .emt .aboutx:hover{background:var(--sfc1);color:var(--tx)}
 .emt .pal{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
-.emt .pal button{font-size:12px;padding:5px 10px;background:transparent;color:var(--tx);border:1px solid var(--bds);border-radius:8px;cursor:pointer}
+.emt .pal button{font-size:12px;padding:5px 7px;background:transparent;color:var(--tx);border:1px solid var(--bds);border-radius:8px;cursor:pointer}
 .emt .pal button:hover{background:var(--sfc1)}
 .emt .mode{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--tx2)}
 .emt select,.emt input{background:var(--sfc);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:2px 6px}
@@ -305,8 +311,10 @@ body.pseudofs-host{overflow:hidden}
 .emt .library .palitem{width:100%}
 /* Toolbar clusters: the flat button row is grouped into labeled panels
    (Blocks, Edit, File, Sim, Run) for scannability. */
-.emt .tcl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;
-  border:1px solid var(--bd);border-radius:9px;padding:3px 8px;background:var(--sfc1)}
+/* Spacing is tight on purpose: Blocks, Edit and File share one row at 1280px
+   with only a few pixels to spare, and one more row costs the canvas 40px. */
+.emt .tcl{display:flex;align-items:center;gap:4px;flex-wrap:wrap;
+  border:1px solid var(--bd);border-radius:9px;padding:3px 6px;background:var(--sfc1)}
 .emt .tcl-l{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
   color:var(--tx3);margin-right:2px;white-space:nowrap}
 #widebtn.on{background:var(--accf);color:var(--acct);border-color:var(--accf)}
@@ -347,7 +355,7 @@ body.pseudofs-host{overflow:hidden}
      is the whole point of collapsing the rest: 30 controls at 21px do not
      become usable by rearranging them. */
   .emt .pal button,.emt .pal select,.emt .pal input[type=number]{min-height:44px}
-  .emt .pal .tcl{padding:4px 8px}
+  .emt .pal .tcl{padding:4px 8px;gap:6px}
   .emt .morebtn{display:inline-flex;align-items:center;min-height:44px}
   .emt.fab .fabrun{display:flex}
   /* Collapsed by default: Edit and Sim entirely, and the File cluster down to
@@ -355,7 +363,9 @@ body.pseudofs-host{overflow:hidden}
      visitor needs to see something happen. */
   .emt .tcl-edit,.emt .tcl-sim,.emt .tcl-file .filemore,.emt .runmore{display:none}
   .emt.more .tcl-edit,.emt.more .tcl-sim{display:flex}
-  .emt.more .tcl-file .filemore,.emt.more button.runmore{display:inline-flex}
+  .emt.more .tcl-file .filemore,.emt.more button.runmore{display:inline-flex;align-items:center}
+  /* No room beside the words here: they wrapped and squeezed the plot title. */
+  .emt .plothead .ic:not(.solo){display:none}
   .emt.more span.runmore{display:inline-flex}
   /* A checkbox is 13px and cannot grow, so the tap target is its label.
      Deliberately does NOT set display on .mode: it is already inline-flex from
@@ -580,6 +590,96 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
 </style>
 </head>
 <body>
+<!--
+  Button icons: an unmodified subset of Lucide 1.98.0 (https://lucide.dev),
+  inlined into index.html by build.py. Use one as icon('save') in JS or
+  <svg class="ic" aria-hidden="true"><use href="#i-save"/></svg> in shell.html.
+  Lucide's licence text follows and must stay with the icons in every copy.
+
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+<symbol id="i-atom" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5"/></symbol>
+<symbol id="i-blocks" viewBox="0 0 24 24"><path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"/><rect x="14" y="2" width="8" height="8" rx="1"/></symbol>
+<symbol id="i-chart-spline" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 16c.5-2 1.5-7 4-7 2 0 2 3 4 3 2.5 0 4.5-5 5-7"/></symbol>
+<symbol id="i-circle-question-mark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-clipboard-paste" viewBox="0 0 24 24"><path d="M12 14h8"/><path d="M16 4h2a2 2 0 0 1 2 2v2.37"/><path d="m17 17 3-3-3-3"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37"/><rect x="8" y="2" width="8" height="4" rx="1"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="i-copy-plus" viewBox="0 0 24 24"><line x1="15" x2="15" y1="12" y2="18"/><line x1="12" x2="18" y1="15" y2="15"/><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-eraser" viewBox="0 0 24 24"><path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"/><path d="m5.082 11.09 8.828 8.828"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="m15 15 6 6"/><path d="m15 9 6-6"/><path d="M21 16v5h-5"/><path d="M21 8V3h-5"/><path d="M3 16v5h5"/><path d="m3 21 6-6"/><path d="M3 8V3h5"/><path d="M9 9 3 3"/></symbol>
+<symbol id="i-file-spreadsheet" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></symbol>
+<symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect width="10" height="8" x="7" y="8" rx="1"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+<symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13"/><path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11"/><path d="m9 15 6-6"/></symbol>
+<symbol id="i-list-checks" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol>
+<symbol id="i-list-tree" viewBox="0 0 24 24"><path d="M8 5h13"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="M3 10a2 2 0 0 0 2 2h3"/><path d="M3 5v12a2 2 0 0 0 2 2h3"/></symbol>
+<symbol id="i-message-square" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4"/><path d="M2 12h20"/><path d="m6 8-4 4 4 4"/></symbol>
+<symbol id="i-network" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></symbol>
+<symbol id="i-panel-bottom" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/></symbol>
+<symbol id="i-panel-right" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="i-redo-2" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13"/></symbol>
+<symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+<symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></symbol>
+<symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></symbol>
+<symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-undo-2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+<symbol id="i-waypoints" viewBox="0 0 24 24"><path d="m10.586 5.414-5.172 5.172"/><path d="m18.586 13.414-5.172 5.172"/><path d="M6 12h12"/><circle cx="12" cy="20" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="20" cy="12" r="2"/><circle cx="4" cy="12" r="2"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+</svg>
 <div class="emt">
 <!-- Identity, project and status share one row, and the toolbar follows it.
      They used to be three stacked blocks (h1, then the description paragraph,
@@ -590,9 +690,9 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
 <div class="statusrow">
   <h1 class="brand">OpenEMT</h1>
   <button class="infobtn" id="infobtn" onclick="toggleAbout()"
-    title="What OpenEMT is, and the beta caveat">&#9432;</button>
+    title="What OpenEMT is, and the beta caveat"><svg class="ic solo" aria-hidden="true"><use href="#i-info"/></svg></button>
   <button class="infobtn" id="helpbtn" onclick="toggleHelp()"
-    title="How to drive this: canvas gestures and the keyboard shortcuts (or press ?)">?</button>
+    title="How to drive this: canvas gestures and the keyboard shortcuts (or press ?)"><svg class="ic solo" aria-hidden="true"><use href="#i-circle-question-mark"/></svg></button>
   <span class="projname" id="projname" title="Loaded circuit. &bull; marks unsaved changes">Demo</span>
   <!-- Replaced within ~400ms by whatever the landing case reports, so this is
        the pre-boot state, not onboarding. The interaction model needs a home
@@ -619,31 +719,31 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
   <!-- Narrow screens show only Library, Examples, Power flow and Run; this
        reveals the rest. Hidden on desktop, where everything already fits. -->
   <button id="morebtn" class="morebtn" onclick="toggleMore()"
-    title="Show the rest of the toolbar: edit, file and simulation settings.">&#8943; More</button>
+    title="Show the rest of the toolbar: edit, file and simulation settings."><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg>More</button>
   <div class="tcl"><span class="tcl-l">Blocks</span>
-    <button id="libbtn" onclick="toggleLibrary()" title="Show/hide the component library. Click an item to drop it on the canvas, or drag it where you want it.">Library</button>
+    <button id="libbtn" onclick="toggleLibrary()" title="Show/hide the component library. Click an item to drop it on the canvas, or drag it where you want it."><svg class="ic" aria-hidden="true"><use href="#i-blocks"/></svg>Library</button>
   </div>
   <div class="tcl tcl-edit"><span class="tcl-l">Edit</span>
-    <button id="undobtn" onclick="undo()" disabled title="Undo (Ctrl+Z)">&#8630; Undo</button>
-    <button id="redobtn" onclick="redo()" disabled title="Redo (Ctrl+Y / Ctrl+Shift+Z)">&#8631; Redo</button>
-    <button id="delbtn" onclick="delSelected()">Delete</button>
-    <button id="clearbtn" onclick="clearAll()">Clear</button>
-    <button id="layoutbtn" onclick="autoLayout()" title="Arrange the circuit automatically (best fit). Ctrl+Z undoes it.">Layout</button>
-    <button id="widebtn" onclick="toggleWide()" title="Fill the available screen width (for wide monitors).">&#x2194; Wide</button>
-    <button id="parambtn" onclick="toggleParams()" title="Show/hide the parameter panel that appears when a block is selected. Off keeps the canvas unobstructed while navigating and rearranging.">&#9881; Params</button>
-    <button id="scibtn" onclick="toggleScience()" title="Show/hide the physics/equations panel that appears when a block is selected. Off keeps the canvas unobstructed while navigating and rearranging.">&#9883; Science</button>
+    <button id="undobtn" onclick="undo()" disabled title="Undo (Ctrl+Z)"><svg class="ic" aria-hidden="true"><use href="#i-undo-2"/></svg>Undo</button>
+    <button id="redobtn" onclick="redo()" disabled title="Redo (Ctrl+Y / Ctrl+Shift+Z)"><svg class="ic" aria-hidden="true"><use href="#i-redo-2"/></svg>Redo</button>
+    <button id="delbtn" onclick="delSelected()"><svg class="ic" aria-hidden="true"><use href="#i-trash-2"/></svg>Delete</button>
+    <button id="clearbtn" onclick="clearAll()"><svg class="ic" aria-hidden="true"><use href="#i-eraser"/></svg>Clear</button>
+    <button id="layoutbtn" onclick="autoLayout()" title="Arrange the circuit automatically (best fit). Ctrl+Z undoes it."><svg class="ic" aria-hidden="true"><use href="#i-network"/></svg>Layout</button>
+    <button id="widebtn" onclick="toggleWide()" title="Fill the available screen width (for wide monitors)."><svg class="ic" aria-hidden="true"><use href="#i-move-horizontal"/></svg>Wide</button>
+    <button id="parambtn" onclick="toggleParams()" title="Show/hide the parameter panel that appears when a block is selected. Off keeps the canvas unobstructed while navigating and rearranging."><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg>Params</button>
+    <button id="scibtn" onclick="toggleScience()" title="Show/hide the physics/equations panel that appears when a block is selected. Off keeps the canvas unobstructed while navigating and rearranging."><svg class="ic" aria-hidden="true"><use href="#i-atom"/></svg>Science</button>
   </div>
   <div class="tcl tcl-file"><span class="tcl-l">File</span>
-    <button id="savebtn" class="filemore" onclick="saveCircuit()">Save</button>
+    <button id="savebtn" class="filemore" onclick="saveCircuit()"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>Save</button>
     <select id="examplesel" onchange="loadExampleByName(this.value);this.selectedIndex=0"
       title="Open a shipped example circuit. Nothing to download: they are built into this file.">
       <option value="">Examples&#8230;</option>
     </select>
-    <button id="linkbtn" class="filemore" onclick="copyCaseLink()" title="Copy a shareable link to this case. Shipped examples only: an arbitrary circuit does not fit in a URL, so use Save for those.">&#128279; Link</button>
-    <button id="loadbtn" class="filemore" onclick="document.getElementById('loadfile').click()">Load</button>
+    <button id="linkbtn" class="filemore" onclick="copyCaseLink()" title="Copy a shareable link to this case. Shipped examples only: an arbitrary circuit does not fit in a URL, so use Save for those."><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg>Link</button>
+    <button id="loadbtn" class="filemore" onclick="document.getElementById('loadfile').click()"><svg class="ic" aria-hidden="true"><use href="#i-folder-open"/></svg>Load</button>
     <input type="file" id="loadfile" accept=".json,application/json" style="display:none"
       onchange="if(this.files[0])loadCircuit(this.files[0]);this.value=''">
-    <button id="importbtn" class="filemore" onclick="document.getElementById('importfile').click()" title="Import a PSS/E RAW case (.raw) or a MATPOWER case (.m) and convert it to an OpenEMT circuit. Generators become synchronous machines with generic placeholder dynamics.">Import</button>
+    <button id="importbtn" class="filemore" onclick="document.getElementById('importfile').click()" title="Import a PSS/E RAW case (.raw) or a MATPOWER case (.m) and convert it to an OpenEMT circuit. Generators become synchronous machines with generic placeholder dynamics."><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg>Import</button>
     <input type="file" id="importfile" accept=".raw,.RAW,.m,.M" style="display:none"
       onchange="if(this.files[0])importCircuit(this.files[0]);this.value=''">
   </div>
@@ -673,15 +773,15 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
          in the circuit, and burying a control with that much blast radius is
          how the sqrt(3) trap in CLAUDE.md gets sprung. -->
     <button id="simadvbtn" onclick="toggleSimAdv(event)"
-      title="Numerics: solver time step, plot sampling, and flow arrows. Appearance: the skin.">&#9881;</button>
+      title="Numerics: solver time step, plot sampling, and flow arrows. Appearance: the skin."><svg class="ic solo" aria-hidden="true"><use href="#i-settings"/></svg></button>
   </div>
   <div class="tcl"><span class="tcl-l">Run</span>
-    <button id="pfbtn" class="runmore" onclick="solvePF()" title="Solve the steady-state power flow and annotate each bus with |V| (pu) and angle (green in the 0.95 to 1.05 band, red outside).">&#9878; Power flow</button>
+    <button id="pfbtn" class="runmore" onclick="solvePF()" title="Solve the steady-state power flow and annotate each bus with |V| (pu) and angle (green in the 0.95 to 1.05 band, red outside)."><svg class="ic" aria-hidden="true"><use href="#i-waypoints"/></svg>Power flow</button>
     <span class="mode runmore" title="Start the Run from the power-flow operating point instead of a cold start (no startup swing). Solves the power flow first; falls back to cold start if it does not converge.">
       <label><input type="checkbox" id="pfinit" checked> Init from PF</label>
     </span>
-    <button id="runbtn" onclick="runEMTLive()" style="font-weight:600">&#9654; Run</button>
-    <button id="stopbtn" onclick="stopSim()" disabled>&#9632; Stop</button>
+    <button id="runbtn" onclick="runEMTLive()" style="font-weight:600"><svg class="ic fill" aria-hidden="true"><use href="#i-play"/></svg>Run</button>
+    <button id="stopbtn" onclick="stopSim()" disabled><svg class="ic fill" aria-hidden="true"><use href="#i-square"/></svg>Stop</button>
   </div>
 </div>
 <!-- Sticky Run for narrow screens. The toolbar is at the top of a page you
@@ -689,7 +789,7 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
      primary verb is off screen. Appears only under 760px and only once the
      real Run button has scrolled out of view, and becomes Stop while a run is
      in flight so a long run can be cancelled without scrolling back up. -->
-<button id="fabrun" class="fabrun" onclick="fabAction()">&#9654; Run</button>
+<button id="fabrun" class="fabrun" onclick="fabAction()"><svg class="ic fill" aria-hidden="true"><use href="#i-play"/></svg>Run</button>
 <div id="help" class="helppanel" style="display:none">
   <div class="help-hd">
     <strong>How to drive OpenEMT</strong>
@@ -730,10 +830,10 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
   <div class="dksplit v" data-split="tree" data-pane="casetree" title="Drag to resize; double-click to reset"></div>
   <svg id="cnv" viewBox="0 0 680 340" xmlns="http://www.w3.org/2000/svg"></svg>
   <div class="zoomctl">
-    <button onclick="zoomBy(1.3)" title="Zoom in">+</button>
-    <button onclick="zoomBy(1/1.3)" title="Zoom out">&minus;</button>
-    <button onclick="resetView()" title="Reset view" style="font-size:12px">&#8634;</button>
-    <button onclick="toggleFullscreen()" title="Fullscreen (Esc to exit)" style="font-size:12px">&#x26F6;</button>
+    <button onclick="zoomBy(1.3)" title="Zoom in"><svg class="ic solo" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    <button onclick="zoomBy(1/1.3)" title="Zoom out"><svg class="ic solo" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <button onclick="resetView()" title="Reset view"><svg class="ic solo" aria-hidden="true"><use href="#i-rotate-ccw"/></svg></button>
+    <button onclick="toggleFullscreen()" title="Fullscreen (Esc to exit)"><svg class="ic solo" aria-hidden="true"><use href="#i-expand"/></svg></button>
   </div>
   <div class="props" id="params"></div>
   <div class="sci-rail" id="science"></div>
@@ -759,8 +859,8 @@ html.dock.dk-side .dksplit.p{cursor:ew-resize;border-width:0 1px}
     <button data-m="y" onclick="setZoomMode('y')" title="Vertical only: rescales this plot's value axes">Value</button>
     <button data-m="box" onclick="setZoomMode('box')" title="Free rectangle: time and value together">Box</button>
   </span>
-  <button onclick="plotZoomBy(1.5)" title="Zoom in">+</button>
-  <button onclick="plotZoomBy(1/1.5)" title="Zoom out">&minus;</button>
+  <button onclick="plotZoomBy(1.5)" title="Zoom in"><svg class="ic solo" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  <button onclick="plotZoomBy(1/1.5)" title="Zoom out"><svg class="ic solo" aria-hidden="true"><use href="#i-minus"/></svg></button>
   <button id="zoomresetbtn" onclick="resetPlotZoom()" disabled>Reset zoom</button>
 </div>
 <div id="plots"></div>
@@ -8768,7 +8868,7 @@ const DOCK_QUERY = '(min-width:1000px) and (min-height:540px)';
 
 // The tabs, as data. An item is either the CSS selector of an existing control
 // to move in ('^sel' moves the whole .mode label around it) or a new button
-// [label, js, title] for an action that so far only had a key or a mouse path.
+// [label, js, title, icon, id] for an action that so far only had a key or a mouse path.
 // smoke_test.js checks that every selector exists in shell.html and that no
 // toolbar control is left unreachable in this layout (DOCK_OMIT lists the ones
 // left out on purpose).
@@ -8777,13 +8877,13 @@ const DOCK_TABS = [
     ['Case', ['#examplesel', '#loadbtn', '#importbtn', '#savebtn', '#linkbtn']],
     ['History', ['#undobtn', '#redobtn']],
     ['Edit', [
-      ['Cut', 'copySelection(true)', 'Cut the selected blocks (Ctrl+X)'],
-      ['Copy', 'copySelection(false)', 'Copy the selected blocks (Ctrl+C)'],
-      ['Paste', 'pasteClipboard()', 'Paste, keeping the wiring between copied blocks (Ctrl+V)'],
-      ['Duplicate', 'duplicateSelection()', 'Duplicate the selection in place (Ctrl+D)'],
-      ['Rotate', 'rotateSelected()', 'Rotate the selection 90 degrees clockwise (R)'],
+      ['Cut', 'copySelection(true)', 'Cut the selected blocks (Ctrl+X)', 'scissors'],
+      ['Copy', 'copySelection(false)', 'Copy the selected blocks (Ctrl+C)', 'copy'],
+      ['Paste', 'pasteClipboard()', 'Paste, keeping the wiring between copied blocks (Ctrl+V)', 'clipboard-paste'],
+      ['Duplicate', 'duplicateSelection()', 'Duplicate the selection in place (Ctrl+D)', 'copy-plus'],
+      ['Rotate', 'rotateSelected()', 'Rotate the selection 90 degrees clockwise (R)', 'rotate-cw'],
       '#delbtn', '#clearbtn']],
-    ['Sheet', ['#layoutbtn', ['Fit', 'fitView()', 'Zoom to show the whole circuit']]]
+    ['Sheet', ['#layoutbtn', ['Fit', 'fitView()', 'Zoom to show the whole circuit', 'fullscreen']]]
   ] },
   { id: 'parts', label: 'Components', parts: true, groups: [] },
   { id: 'sim', label: 'Simulation', groups: [
@@ -8793,14 +8893,14 @@ const DOCK_TABS = [
   ] },
   { id: 'view', label: 'View', groups: [
     ['Panes', [
-      ['Case tree', 'dockToggle("tree")', 'Show or hide the case tree on the left', 'dkbtn-tree'],
+      ['Case tree', 'dockToggle("tree")', 'Show or hide the case tree on the left', 'list-tree', 'dkbtn-tree'],
       '#parambtn', '#scibtn',
-      ['Messages', 'dockToggle("msg")', 'Show or hide the message pane at the bottom', 'dkbtn-msg']]],
+      ['Messages', 'dockToggle("msg")', 'Show or hide the message pane at the bottom', 'message-square', 'dkbtn-msg']]],
     ['Graphs', [
-      ['Below sheet', 'dockPlots("below")', 'Dock the graphs under the sheet', 'dkbtn-below'],
-      ['Beside sheet', 'dockPlots("side")', 'Dock the graphs to the right of the sheet', 'dkbtn-side'],
-      ['Add graph', 'addPlot()', 'Add an empty graph, then choose its signals']]],
-    ['Sheet', ['^#flowtoggle', ['Fullscreen', 'toggleFullscreen()', 'Show only the sheet and its panes (Esc to leave)']]],
+      ['Below sheet', 'dockPlots("below")', 'Dock the graphs under the sheet', 'panel-bottom', 'dkbtn-below'],
+      ['Beside sheet', 'dockPlots("side")', 'Dock the graphs to the right of the sheet', 'panel-right', 'dkbtn-side'],
+      ['Add graph', 'addPlot()', 'Add an empty graph, then choose its signals', 'chart-spline']]],
+    ['Sheet', ['^#flowtoggle', ['Fullscreen', 'toggleFullscreen()', 'Show only the sheet and its panes (Esc to leave)', 'expand']]],
     ['Appearance', ['^#skinsel', '^#docktoggle']]
   ] }
 ];
@@ -8810,6 +8910,11 @@ const DOCK_PINNED = ['#runbtn', '#stopbtn'];
 // replaces the Library drawer, the window is always full width, the gear's
 // contents are in the tabs, and More only exists on narrow screens.
 const DOCK_OMIT = ['morebtn', 'libbtn', 'widebtn', 'simadvbtn', 'loadfile', 'importfile'];
+
+// A button icon from src/icons.svg, which build.py inlines into the page.
+function icon(name, cls) {
+  return '<svg class="ic' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+}
 
 let dockOn = false;
 let dockMoved = [];       // [element, placeholder comment], in move order
@@ -8864,7 +8969,7 @@ function enterDock() {
     + '<span class="flexpad"></span><span class="rb-pin"></span></div>'
     + DOCK_TABS.map(t => '<div class="rb-panel" data-tab="' + t.id + '">' + (t.parts ? dockPartsHtml()
       : t.groups.map(([name, items]) => '<div class="rb-group"><div class="rb-items">' + items.map(it =>
-          Array.isArray(it) ? '<button type="button"' + (it[3] ? ' id="' + it[3] + '"' : '') + ' title="' + escAttr(it[2]) + '" onclick="' + escAttr(it[1]) + '">' + it[0] + '</button>'
+          Array.isArray(it) ? '<button type="button"' + (it[4] ? ' id="' + it[4] + '"' : '') + ' title="' + escAttr(it[2]) + '" onclick="' + escAttr(it[1]) + '">' + icon(it[3]) + it[0] + '</button>'
             : '<span class="rb-slot" data-take="' + escAttr(it) + '"></span>').join('')
         + '</div><div class="rb-name">' + name + '</div></div>').join('')) + '</div>').join('');
   rb.querySelectorAll('.rb-slot').forEach(s => dockMove(s.dataset.take, s));
@@ -10831,8 +10936,8 @@ function showProps() {
     emt.classList.remove('sel', 'nosci'); emt.classList.add('msel');
     se.innerHTML = '';
     pe.innerHTML = '<span style="font-weight:600;margin-right:12px">' + S.sel.length + ' blocks selected</span>'
-      + '<button onclick="rotateSelected()" title="Rotate each 90° clockwise (or press R)">&#8635; rotate all</button>'
-      + '<button onclick="delSelected()" title="Delete all (or press Delete)">&#128465; delete all</button>'
+      + '<button onclick="rotateSelected()" title="Rotate each 90° clockwise (or press R)">' + icon('rotate-cw') + 'rotate all</button>'
+      + '<button onclick="delSelected()" title="Delete all (or press Delete)">' + icon('trash-2') + 'delete all</button>'
       + '<span class="hint">Shift/Ctrl-click a block to toggle it, or shift/ctrl-drag empty canvas to rubber-band select.</span>';
     return;
   }
@@ -10844,7 +10949,7 @@ function showProps() {
   // Left rail: header + parameter inputs (the action side).
   let pH = '<span style="font-weight:600;margin-right:12px">' + d.label + ' #' + b.id + '</span>'
     + (hasVconv ? '<span class="hint" style="margin-right:12px">V: ' + VCONV_TAG() + '</span>' : '')
-    + '<button onclick="rotateSelected()" title="Rotate 90° clockwise (or press R)">&#8635; ' + (b.rot || 0) + '&deg;</button>';
+    + '<button onclick="rotateSelected()" title="Rotate 90° clockwise (or press R)">' + icon('rotate-cw') + (b.rot || 0) + '&deg;</button>';
   Object.entries(d.params).forEach(([k, meta]) => {
     const isText = meta.t === 'text';
     // nOps drives how many tcloseN/topenN rows render below (brk only) — its
@@ -13606,7 +13711,7 @@ function syncFab(running) {
   const f = document.getElementById('fabrun');
   if (!f) return;
   f.classList.toggle('stop', fabRunning);
-  f.textContent = fabRunning ? '■ Stop' : '▶ Run';
+  f.innerHTML = fabRunning ? icon('square', 'fill') + 'Stop' : icon('play', 'fill') + 'Run';
   f.title = fabRunning ? 'Stop the running simulation' : 'Run the simulation';
 }
 // Show it only once the real Run button has scrolled out of view. An
@@ -14526,10 +14631,10 @@ function renderPlots() {
       + '<div class="plothead">'
       + '<input class="plottitle" value="' + escAttr(pl.title) + '" onchange="renamePlot(' + pl.id + ',this.value)">'
       + '<span class="flexpad"></span>'
-      + '<button onclick="exportPlotPNG(' + pl.id + ')" title="Save this plot as a PNG image (title, legend and the current zoom included)">PNG</button>'
-      + '<button onclick="exportPlotCSV(' + pl.id + ')" title="Save the plotted samples in the current time window as CSV (one column per signal)">CSV</button>'
-      + '<button onclick="openPicker(' + pl.id + ',this)">Signals</button>'
-      + '<button class="xbtn" onclick="removePlot(' + pl.id + ')" title="Remove plot">&times;</button>'
+      + '<button onclick="exportPlotPNG(' + pl.id + ')" title="Save this plot as a PNG image (title, legend and the current zoom included)">' + icon('image') + 'PNG</button>'
+      + '<button onclick="exportPlotCSV(' + pl.id + ')" title="Save the plotted samples in the current time window as CSV (one column per signal)">' + icon('file-spreadsheet') + 'CSV</button>'
+      + '<button onclick="openPicker(' + pl.id + ',this)">' + icon('list-checks') + 'Signals</button>'
+      + '<button class="xbtn" onclick="removePlot(' + pl.id + ')" title="Remove plot">' + icon('x', 'solo') + '</button>'
       + '</div>'
       + '<div class="cnvwrap2"><canvas class="plot" id="pcv-' + pl.id + '" height="' + plotHeight(pl)
       + '" style="height:' + plotHeight(pl) + 'px"></canvas>'
@@ -14543,7 +14648,7 @@ function renderPlots() {
       + '<div class="plotgrip" data-plot="' + pl.id + '" title="Drag to resize this plot (double-click to reset)"></div></div>'
       + '<div class="hint" id="pleg-' + pl.id + '"></div></div>';
   });
-  h += '<button class="addplot" onclick="addPlot()">+ Add plot</button>';
+  h += '<button class="addplot" onclick="addPlot()">' + icon('plus') + 'Add plot</button>';
   cont.innerHTML = h;
   bindPlotInteractions();
   updateZoomInfo();
@@ -15252,7 +15357,7 @@ function setRunning(running) {
   syncFab(running); // the sticky control mirrors whichever action is live
 }
 // Solve the steady-state power flow and annotate the canvas. Standalone action
-// (the ⚖ Power flow button); Run uses the same solve to initialize when "Init
+// (the Power flow button); Run uses the same solve to initialize when "Init
 // from PF" is checked (see runEMTLive).
 function solvePF() {
   const stat = document.getElementById('stat');

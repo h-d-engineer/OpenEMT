@@ -327,6 +327,7 @@ src/import.js       PSS/E RAW and MATPOWER importers (DOM-free)
 src/ui.js           canvas, wiring, plots, demo            <- browser frontend
 src/dock.js         docked layout: tabs, case tree, messages
 src/shell.html      page shell + styles
+src/icons.svg       button icons (Lucide subset, ISC/MIT)
 build.py            assembles index.html from src/         (python3 build.py)
 
 api/core.js         the OpenEMT class: the headless contract <- extend this
@@ -627,6 +628,9 @@ open, and the most valuable contribution needs no code at all: cross-check one
 block against a commercial tool you already have
 ([#9](https://github.com/h-d-engineer/OpenEMT/issues/9)). The licences cover
 the code, not the name: see [TRADEMARK.md](TRADEMARK.md).
+
+The button icons are from [Lucide](https://lucide.dev) (ISC, some MIT); their
+licence text is in [src/icons.svg](src/icons.svg) and in `index.html`.
 
 To cite OpenEMT, use the concept DOI
 [10.5281/zenodo.21857083](https://doi.org/10.5281/zenodo.21857083), which always

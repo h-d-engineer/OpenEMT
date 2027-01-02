@@ -4673,3 +4673,16 @@ reactive output, whose bus voltage floats. The importer now writes such a machin
 output of 1 var, the stand-in MATPOWER generators on load buses already used. It applies to both
 formats. Swing machines keep 0/0, because they are never limited. With this, all 1648 buses of
 the case above agree with the file within 0.0001 pu; 89 did not before.
+
+## 2027-01-02: Button icons are an inlined, pinned subset of Lucide
+
+The buttons mixed plain words with Unicode symbols that each device draws in its own way, so one
+set replaces them, suggested by a user. Lucide (ISC, with some icons from Feather under MIT) is
+permissive and fits AGPL-3.0. Only the icons in use are kept, unmodified, in `src/icons.svg`, and
+`build.py` inlines them, because the app must stay one file that works offline. The full licence
+text sits beside them in a comment, so it reaches every copy of `index.html`.
+
+Toolbar words stay next to the icons: a newcomer should not have to guess. Only controls that
+were already a bare symbol (zoom, gear, info, help, close) are icon only. Icons take the button's
+text colour, so skins, dark mode and disabled states need no rules. `smoke_test.js` fails on a
+missing or unused icon, a toolbar button without one, or lost licence text; all break-tested.
