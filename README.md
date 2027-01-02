@@ -39,8 +39,8 @@ and every known limitation is written down. Read
 schematic above three result plots](docs/screenshot.png)
 
 *[`examples/central_ups.json`](examples/central_ups.json) mid-study. The
-utility breaker opens at 150 ms: the 480 V switchgear bus (orange) collapses
-while the UPS output (purple) keeps swinging, the DC link hands off from the
+utility breaker opens at 150 ms: the 480 V switchgear bus (blue) collapses
+while the UPS output (orange) keeps swinging, the DC link hands off from the
 rectifier's 380 V to the battery's 360 V, and the battery's state of charge
 starts draining. Everything on screen came from one **Load** and one **Run**.*
 

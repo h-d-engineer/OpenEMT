@@ -89,5 +89,6 @@ interface, and what every shipped example demonstrates.
 The pages live in `docs/wiki/` in the repository, versioned with the code. The
 parameter table on each block page is generated from the block catalog by
 `node docs/wiki/gen.js`, and CI runs `node docs/wiki/gen.js --check`, so a table
-cannot silently fall out of step with the code. Screenshots are of the app as
-built from the same commit.
+cannot silently fall out of step with the code. The interface
+screenshots show the current app; pictures on the example pages may show older
+button icons.

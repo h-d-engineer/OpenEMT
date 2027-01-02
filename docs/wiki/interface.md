@@ -106,7 +106,7 @@ The panel title is the block's label and **block number** (`GFM Inv #12`). That
 number is the block's permanent ID: relays name their breaker by it (`brkId`),
 probe signals are looked up by it, and the CLI and MCP server address results
 by it. The **V: PH** tag shows which voltage convention its AC voltages are read
-in, and the **↻** button rotates it.
+in, and the button beside it, labelled with the current angle, rotates it.
 
 Each field is labelled with its unit. Conventions worth knowing:
 
@@ -213,7 +213,7 @@ two keys or save before running the power flow.
 
 ![The Signals picker for one plot](img/ui-picker.png)
 
-Each plot card has **Signals**, **PNG**, **CSV** and **×** buttons, and **+ Add
+Each plot card has **Signals**, **PNG**, **CSV** and **×** (remove) buttons, and **Add
 plot** adds a new card. **Signals** opens a filterable tree of everything the
 run recorded, grouped by block:
 
